@@ -69,5 +69,3 @@ Luồng một yêu cầu: **Controller** (nhận request, trả view) → **Serv
 → **Repository** (Spring Data JPA) → **Entity** (bảng MySQL). Form nhập liệu dùng lớp **dto** có kiểm tra `@Valid`.
 Lỗi nghiệp vụ ném `BusinessException`, `GlobalExceptionHandler` hiển thị thành thông báo đỏ.
 
-## Lưu ý
-- Không commit `local.properties` (đã nằm trong `.gitignore`).
