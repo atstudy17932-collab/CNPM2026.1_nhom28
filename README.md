@@ -71,4 +71,3 @@ Lỗi nghiệp vụ ném `BusinessException`, `GlobalExceptionHandler` hiển th
 
 ## Lưu ý
 - Không commit `local.properties` (đã nằm trong `.gitignore`).
-- Phạm vi v1.0. Phí gửi xe, điện, nước, internet là v2.0 nên chưa làm.
