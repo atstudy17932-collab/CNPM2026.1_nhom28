@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Lịch sử chủ hộ')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div class="card">
+    <h3>Lịch sử chủ hộ – căn hộ <span th:text="${apartment.code}"></span></h3>
+    <table>
+      <tr><th>Chủ hộ</th><th>Điện thoại</th><th>Từ ngày</th><th>Đến ngày</th></tr>
+      <tr th:each="o : ${owners}"><td th:text="${o.ownerName}"></td><td th:text="${o.phone}"></td>
+        <td th:text="${o.fromDate}"></td><td th:text="${o.toDate != null ? o.toDate : 'hiện tại'}"></td></tr>
+    </table>
+    <p><a th:href="@{/apartments}">← Quay lại</a></p>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,78 @@
+package com.bluemoon.apartment;
+
+import com.bluemoon.apartment.dto.ApartmentForm;
+import com.bluemoon.common.CsvWriter;
+import com.bluemoon.common.ExcelWriter;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.io.IOException;
+import java.util.List;
+
+@Controller
+@RequestMapping("/apartments")
+@RequiredArgsConstructor
+public class ApartmentController {
+    private final ApartmentService service;
+
+    @GetMapping
+    public String list(@RequestParam(defaultValue = "") String q, Model model) {
+        model.addAttribute("rows", service.search(q));
+        model.addAttribute("q", q);
+        return "apartments/list";
+    }
+
+    @PostMapping
+    public String create(@Valid ApartmentForm form, RedirectAttributes ra) {
+        service.create(form);
+        ra.addFlashAttribute("msg", "Đã thêm căn hộ " + form.getCode() + ".");
+        return "redirect:/apartments";
+    }
+
+    @PostMapping("/{id}/owner")
+    public String changeOwner(@PathVariable Long id, @RequestParam String ownerName,
+                              @RequestParam(defaultValue = "") String phone, RedirectAttributes ra) {
+        service.changeOwner(id, ownerName, phone);
+        ra.addFlashAttribute("msg", "Đã đổi chủ hộ. Hồ sơ chủ cũ được giữ lại.");
+        return "redirect:/apartments";
+    }
+
+    @GetMapping("/{id}/owners")
+    public String owners(@PathVariable Long id, Model model) {
+        model.addAttribute("apartment", service.get(id));
+        model.addAttribute("owners", service.ownerHistory(id));
+        return "apartments/owners";
+    }
+
+    @GetMapping("/export.csv")
+    public void exportCsv(@RequestParam(defaultValue = "") String q, HttpServletResponse resp) throws IOException {
+        List<List<Object>> rows = service.search(q).stream()
+                .map(a -> List.<Object>of(
+                        a.code(),
+                        a.floorNo(),
+                        a.area(),
+                        a.ownerName() == null ? "" : a.ownerName(),
+                        a.phone() == null ? "" : a.phone()))
+                .toList();
+        CsvWriter.write(resp, "can_ho.csv", List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "Số điện thoại"), rows);
+    }
+
+    @GetMapping("/export.xlsx")
+    public void exportExcel(@RequestParam(defaultValue = "") String q, HttpServletResponse resp) throws IOException {
+        List<List<Object>> rows = service.search(q).stream()
+                .map(a -> List.<Object>of(
+                        a.code(),
+                        a.floorNo(),
+                        a.area(),
+                        a.ownerName() == null ? "" : a.ownerName(),
+                        a.phone() == null ? "" : a.phone()))
+                .toList();
+        ExcelWriter.write(resp, "can_ho.xlsx", "Căn hộ",
+                List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "Số điện thoại"), rows);
+    }
+}
