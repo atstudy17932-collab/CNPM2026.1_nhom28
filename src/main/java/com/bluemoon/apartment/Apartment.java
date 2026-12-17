@@ -1,0 +1,30 @@
+package com.bluemoon.apartment;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+
+@Entity
+@Table(name = "apartment")
+@Getter @Setter @NoArgsConstructor
+public class Apartment {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Column(nullable = false, unique = true, length = 20)
+    private String code;
+    @Column(nullable = false)
+    private Integer floorNo;
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal area;
+    @Column(nullable = false)
+    private boolean active = true;
+
+    public Apartment(String code, Integer floorNo, BigDecimal area) {
+        this.code = code;
+        this.floorNo = floorNo;
+        this.area = area;
+    }
+}
