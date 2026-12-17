@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Nhân khẩu')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div class="card">
+    <h3>Danh sách nhân khẩu</h3>
+    <form method="get" th:action="@{/residents}" class="row">
+      <label>Tìm theo tên, CCCD hoặc căn hộ<input name="q" th:value="${q}"></label><button>Tìm</button>
+      <a th:href="@{/residents/export.csv(q=${q})}">Xuất CSV</a>
+      <a th:href="@{/residents/export.xlsx(q=${q})}">Xuất Excel (.xlsx)</a>
+    </form>
+    <table>
+      <tr><th>Họ tên</th><th>Căn hộ</th><th>Quan hệ</th><th>CCCD</th><th>Cư trú</th><th></th></tr>
+      <tr th:each="r : ${residents}">
+        <td th:text="${r.fullName}"></td><td th:text="${r.apartment.code}"></td><td th:text="${r.relation}"></td>
+        <td th:text="${r.idNumber}"></td><td th:text="${r.status.label}"></td>
+        <td>
+          <a th:href="@{/residents/{id}/history(id=${r.id})}">Lịch sử</a>
+          <form sec:authorize="hasRole('CHAIR')" th:action="@{/residents/{id}/status(id=${r.id})}" method="post" class="row">
+            <select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == r.status}"></option></select>
+            <input type="date" name="fromDate" th:value="${today}" required>
+            <input type="date" name="toDate" title="Đến ngày (nếu có)">
+            <button class="s">Cập nhật</button>
+          </form>
+        </td>
+      </tr>
+    </table>
+  </div>
+  <div class="card" sec:authorize="hasRole('CHAIR')">
+    <h3>Thêm nhân khẩu</h3>
+    <form th:action="@{/residents}" method="post">
+      <div class="row">
+        <label>Căn hộ<select name="apartmentId"><option th:each="a : ${apartments}" th:value="${a.id}" th:text="${a.code + ' – ' + a.ownerName}"></option></select></label>
+        <label>Họ tên<input name="fullName" required></label>
+        <label>CCCD<input name="idNumber"></label>
+        <label>Quan hệ với chủ hộ<input name="relation"></label>
+        <label>Cư trú<select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}"></option></select></label>
+        <label>Từ ngày<input type="date" name="fromDate" th:value="${today}" required></label>
+        <button>Thêm nhân khẩu</button>
+      </div>
+    </form>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,80 @@
+package com.bluemoon.apartment;
+
+import com.bluemoon.apartment.dto.ResidentForm;
+import com.bluemoon.common.CsvWriter;
+import com.bluemoon.common.ExcelWriter;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.List;
+
+@Controller
+@RequestMapping("/residents")
+@RequiredArgsConstructor
+public class ResidentController {
+    private final ResidentService service;
+    private final ApartmentService apartments;
+
+    @GetMapping
+    public String list(@RequestParam(defaultValue = "") String q, Model model) {
+        model.addAttribute("residents", service.search(q));
+        model.addAttribute("apartments", apartments.search(""));
+        model.addAttribute("statuses", ResidenceStatus.values());
+        model.addAttribute("q", q);
+        model.addAttribute("today", LocalDate.now());
+        return "residents/list";
+    }
+
+    @PostMapping
+    public String create(@Valid ResidentForm form, RedirectAttributes ra) {
+        service.create(form);
+        ra.addFlashAttribute("msg", "Đã thêm nhân khẩu.");
+        return "redirect:/residents";
+    }
+
+    @PostMapping("/{id}/status")
+    public String changeStatus(@PathVariable Long id, @RequestParam ResidenceStatus status,
+                               @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+                               @RequestParam(defaultValue = "") String note, RedirectAttributes ra) {
+        service.changeStatus(id, status, fromDate, toDate, note);
+        ra.addFlashAttribute("msg", "Đã cập nhật trạng thái cư trú.");
+        return "redirect:/residents";
+    }
+
+    @GetMapping("/{id}/history")
+    public String history(@PathVariable Long id, Model model) {
+        model.addAttribute("resident", service.get(id));
+        model.addAttribute("history", service.history(id));
+        return "residents/history";
+    }
+
+    @GetMapping("/export.csv")
+    public void export(@RequestParam(defaultValue = "") String q, HttpServletResponse resp) throws IOException {
+        List<List<Object>> rows = service.search(q).stream()
+                .map(r -> List.<Object>of(r.getFullName(), r.getApartment().getCode(),
+                        r.getRelation() == null ? "" : r.getRelation(),
+                        r.getIdNumber() == null ? "" : r.getIdNumber(), r.getStatus().getLabel()))
+                .toList();
+        CsvWriter.write(resp, "nhan_khau.csv", List.of("Họ tên", "Căn hộ", "Quan hệ", "CCCD", "Cư trú"), rows);
+    }
+
+    @GetMapping("/export.xlsx")
+    public void exportExcel(@RequestParam(defaultValue = "") String q, HttpServletResponse resp) throws IOException {
+        List<List<Object>> rows = service.search(q).stream()
+                .map(r -> List.<Object>of(r.getFullName(), r.getApartment().getCode(),
+                        r.getRelation() == null ? "" : r.getRelation(),
+                        r.getIdNumber() == null ? "" : r.getIdNumber(), r.getStatus().getLabel()))
+                .toList();
+        ExcelWriter.write(resp, "nhan_khau.xlsx", "Nhân khẩu",
+                List.of("Họ tên", "Căn hộ", "Quan hệ", "CCCD", "Cư trú"), rows);
+    }
+}
