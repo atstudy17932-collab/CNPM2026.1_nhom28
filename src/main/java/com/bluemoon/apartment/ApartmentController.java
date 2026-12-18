@@ -59,8 +59,10 @@ public class ApartmentController {
 
     @PostMapping("/{id}/owner")
     public String changeOwner(@PathVariable Long id, @RequestParam String ownerName,
-                              @RequestParam(defaultValue = "") String phone, RedirectAttributes ra) {
-        service.changeOwner(id, ownerName, phone);
+                              @RequestParam(defaultValue = "") String phone,
+                              @RequestParam(defaultValue = "") String idNumber,
+                              RedirectAttributes ra) {
+        service.changeOwner(id, ownerName, phone, idNumber);
         ra.addFlashAttribute("msg", "Đã đổi chủ hộ. Hồ sơ chủ cũ được giữ lại và đồng bộ sang nhân khẩu.");
         return "redirect:/apartments";
     }
@@ -84,9 +86,10 @@ public class ApartmentController {
                         a.floorNo(),
                         a.area(),
                         a.ownerName() == null ? "" : a.ownerName(),
-                        a.phone() == null ? "" : a.phone()))
+                        a.phone() == null ? "" : a.phone(),
+                        a.idNumber() == null ? "" : a.idNumber()))
                 .toList();
-        CsvWriter.write(resp, "can_ho.csv", List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "Số điện thoại"), rows);
+        CsvWriter.write(resp, "can_ho.csv", List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "SĐT", "CCCD"), rows);
     }
 
     @GetMapping("/export.xlsx")
@@ -97,9 +100,10 @@ public class ApartmentController {
                         a.floorNo(),
                         a.area(),
                         a.ownerName() == null ? "" : a.ownerName(),
-                        a.phone() == null ? "" : a.phone()))
+                        a.phone() == null ? "" : a.phone(),
+                        a.idNumber() == null ? "" : a.idNumber()))
                 .toList();
         ExcelWriter.write(resp, "can_ho.xlsx", "Căn hộ",
-                List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "Số điện thoại"), rows);
+                List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "SĐT", "CCCD"), rows);
     }
 }

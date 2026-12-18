@@ -49,15 +49,20 @@ public class ApartmentService {
         if (apartments.existsByCode(code)) throw new BusinessException("Số căn hộ đã tồn tại.");
         String ownerName = InputValidator.validateFullName(f.getOwnerName(), "tên chủ hộ");
         String phone = InputValidator.validatePhone(f.getPhone());
+        String idn = InputValidator.validateIdNumber(f.getIdNumber());
+        if (idn != null && residents.existsByIdNumber(idn)) {
+            throw new BusinessException("Số CCCD đã tồn tại trong danh sách nhân khẩu.");
+        }
         LocalDate today = LocalDate.now();
         Apartment entity = new Apartment(code, f.getFloorNo(), f.getArea());
-        entity.setAvatarUrl(avatarUrl);
+        entity.setAvatarUrl(avatarUrl); // Ảnh đại diện căn hộ KHÔNG đồng bộ ngược sang nhân khẩu
         Apartment a = apartments.save(entity);
-        owners.save(new ApartmentOwner(a, ownerName, phone, today));
-        syncOwnerAsResident(a, ownerName, phone, today, "Chủ hộ ban đầu");
+        owners.save(new ApartmentOwner(a, ownerName, phone, idn, today));
+        syncOwnerAsResident(a, ownerName, phone, idn, today, "Chủ hộ ban đầu");
         audit.log("APARTMENT_CREATE", code);
     }
 
+    /** Cập nhật ảnh đại diện căn hộ (chỉ lưu cho căn hộ, KHÔNG đồng bộ sang nhân khẩu). */
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void updateAvatar(Long apartmentId, String avatarUrl) {
@@ -69,27 +74,39 @@ public class ApartmentService {
         audit.log("APARTMENT_AVATAR", a.getCode());
     }
 
-    /**
-     * Đổi chủ hộ:
-     * - Chủ cũ được đóng (toDate), không bị xóa nên vẫn giữ lịch sử.
-     * - Chuyển chủ hộ cũ thành "Chủ hộ cũ" và đánh dấu các nhân khẩu cùng căn hộ thuộc chủ cũ "(chủ cũ)"
-     *   để toàn bộ nhóm chủ cũ tự động xuống cuối danh sách nhân khẩu.
-     * - Đồng bộ chủ hộ mới vào bảng nhân khẩu & lịch sử cư trú.
-     */
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void changeOwner(Long apartmentId, String newOwner, String phone) {
+        changeOwner(apartmentId, newOwner, phone, null);
+    }
+
+    /**
+     * Đổi chủ hộ:
+     * - Chủ cũ được đóng (toDate), không bị xóa nên vẫn giữ lịch sử.
+     * - Chuyển chủ hộ cũ thành "Chủ hộ cũ" và đánh dấu các nhân khẩu cùng căn hộ thuộc chủ cũ "(chủ cũ)".
+     * - Đồng bộ tên, SĐT, CCCD chủ hộ mới sang bảng nhân khẩu & lịch sử cư trú.
+     */
+    @PreAuthorize("hasRole('CHAIR')")
+    @Transactional
+    public void changeOwner(Long apartmentId, String newOwner, String phone, String idNumber) {
         String validNewOwner = InputValidator.validateFullName(newOwner, "tên chủ hộ mới");
         String validPhone = InputValidator.validatePhone(phone);
+        String validIdn = InputValidator.validateIdNumber(idNumber);
         Apartment a = get(apartmentId);
         LocalDate today = LocalDate.now();
 
         owners.findByApartmentIdAndToDateIsNull(apartmentId).forEach(o -> o.setToDate(today));
-        owners.save(new ApartmentOwner(a, validNewOwner, validPhone, today));
+        owners.save(new ApartmentOwner(a, validNewOwner, validPhone, validIdn, today));
 
+        Resident matchedExisting = null;
         for (Resident r : residents.findByApartmentId(apartmentId)) {
             if (r.getFullName() != null && r.getFullName().equalsIgnoreCase(validNewOwner)) {
                 r.setRelation("Chủ hộ");
+                r.setPhone(validPhone);
+                if (validIdn != null && !residents.existsByIdNumberAndIdNot(validIdn, r.getId())) {
+                    r.setIdNumber(validIdn);
+                }
+                matchedExisting = r;
                 continue;
             }
             String rel = r.getRelation() == null ? "" : r.getRelation().trim();
@@ -105,7 +122,12 @@ public class ApartmentService {
             }
         }
 
-        syncOwnerAsResident(a, validNewOwner, validPhone, today, "Chuyển đổi chủ hộ");
+        if (matchedExisting == null) {
+            if (validIdn != null && residents.existsByIdNumber(validIdn)) {
+                throw new BusinessException("Số CCCD đã tồn tại trong danh sách nhân khẩu.");
+            }
+            syncOwnerAsResident(a, validNewOwner, validPhone, validIdn, today, "Chuyển đổi chủ hộ");
+        }
         audit.log("OWNER_CHANGE", a.getCode() + " -> " + validNewOwner);
     }
 
@@ -114,7 +136,7 @@ public class ApartmentService {
         return owners.findByApartmentIdOrderByFromDateDescIdDesc(apartmentId);
     }
 
-    private void syncOwnerAsResident(Apartment a, String ownerName, String phone, LocalDate fromDate, String note) {
+    private void syncOwnerAsResident(Apartment a, String ownerName, String phone, String idNumber, LocalDate fromDate, String note) {
         if (a.getId() != null && residents.existsByApartmentIdAndFullNameIgnoreCase(a.getId(), ownerName)) {
             return;
         }
@@ -122,6 +144,7 @@ public class ApartmentService {
         r.setApartment(a);
         r.setFullName(ownerName);
         r.setPhone(phone);
+        r.setIdNumber(idNumber);
         r.setRelation("Chủ hộ");
         r.setStatus(ResidenceStatus.PERMANENT);
         residents.save(r);

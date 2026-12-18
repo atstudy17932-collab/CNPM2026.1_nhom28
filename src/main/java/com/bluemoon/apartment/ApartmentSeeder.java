@@ -8,8 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
-/** Dữ liệu mẫu: 12 căn hộ, chủ hộ và tự động đồng bộ chủ hộ hiện tại / chủ hộ cũ sang danh sách nhân khẩu. */
+/** Dữ liệu mẫu: 12 căn hộ, chủ hộ và tự động đồng bộ 2 chiều (tên, SĐT, CCCD) giữa chủ hộ và nhân khẩu. */
 @Component
 @Order(2)
 @RequiredArgsConstructor
@@ -30,35 +31,58 @@ public class ApartmentSeeder implements CommandLineRunner {
             int i = 0;
             for (int floor = 5; floor <= 8; floor++) {
                 for (int n = 1; n <= 3; n++) {
+                    String phone = "09123456" + (10 + i);
+                    String idn = String.format("001090000%03d", i + 1);
                     Apartment a = apartments.save(new Apartment(floor + "0" + n, floor, new BigDecimal(areas[n - 1] + (floor % 2) * 5)));
-                    owners.save(new ApartmentOwner(a, names[i], "09123456" + (10 + i), initialDate));
-                    saveResidentWithHistory(a, names[i], String.format("001090000%03d", i + 1), initialDate);
+                    owners.save(new ApartmentOwner(a, names[i], phone, idn, initialDate));
+                    saveResidentWithHistory(a, names[i], phone, idn, initialDate);
                     i++;
                 }
             }
             return;
         }
 
-        // Đồng bộ DB sẵn có:
-        // 1) Chủ hộ nào không còn là chủ hộ hiện tại nhưng vẫn ghi "Chủ hộ" -> đổi thành "Chủ hộ cũ"
-        // 2) Chủ hộ hiện tại chưa có trong bảng resident -> bổ sung vào resident + residence_history
+        // Đồng bộ 2 chiều cho DB sẵn có:
+        // 1) Đổi chủ cũ còn ghi "Chủ hộ" -> "Chủ hộ cũ"
+        // 2) Đồng bộ SĐT & CCCD qua lại giữa chủ hộ hiện tại và nhân khẩu tương ứng
         for (ApartmentOwner currentOwner : owners.findByToDateIsNull()) {
             Apartment a = currentOwner.getApartment();
-            for (Resident r : residents.findByApartmentIdAndRelation(a.getId(), "Chủ hộ")) {
-                if (r.getFullName() == null || !r.getFullName().equalsIgnoreCase(currentOwner.getOwnerName())) {
+            List<Resident> aptResidents = residents.findByApartmentId(a.getId());
+            Resident matched = null;
+            for (Resident r : aptResidents) {
+                boolean sameName = r.getFullName() != null && r.getFullName().equalsIgnoreCase(currentOwner.getOwnerName());
+                if (sameName) {
+                    matched = r;
+                    if (!ResidentService.isCurrentHeadRelation(r.getRelation())) {
+                        r.setRelation("Chủ hộ");
+                    }
+                    // Đồng bộ SĐT 2 chiều
+                    if ((r.getPhone() == null || r.getPhone().isBlank()) && currentOwner.getPhone() != null && !currentOwner.getPhone().isBlank()) {
+                        r.setPhone(currentOwner.getPhone());
+                    } else if ((currentOwner.getPhone() == null || currentOwner.getPhone().isBlank()) && r.getPhone() != null && !r.getPhone().isBlank()) {
+                        currentOwner.setPhone(r.getPhone());
+                    }
+                    // Đồng bộ CCCD 2 chiều
+                    if ((r.getIdNumber() == null || r.getIdNumber().isBlank()) && currentOwner.getIdNumber() != null && !currentOwner.getIdNumber().isBlank()) {
+                        r.setIdNumber(currentOwner.getIdNumber());
+                    } else if ((currentOwner.getIdNumber() == null || currentOwner.getIdNumber().isBlank()) && r.getIdNumber() != null && !r.getIdNumber().isBlank()) {
+                        currentOwner.setIdNumber(r.getIdNumber());
+                    }
+                } else if (ResidentService.isCurrentHeadRelation(r.getRelation())) {
                     r.setRelation("Chủ hộ cũ");
                 }
             }
-            if (!residents.existsByApartmentIdAndFullNameIgnoreCase(a.getId(), currentOwner.getOwnerName())) {
-                saveResidentWithHistory(a, currentOwner.getOwnerName(), null, currentOwner.getFromDate());
+            if (matched == null) {
+                saveResidentWithHistory(a, currentOwner.getOwnerName(), currentOwner.getPhone(), currentOwner.getIdNumber(), currentOwner.getFromDate());
             }
         }
     }
 
-    private void saveResidentWithHistory(Apartment a, String fullName, String idNumber, LocalDate fromDate) {
+    private void saveResidentWithHistory(Apartment a, String fullName, String phone, String idNumber, LocalDate fromDate) {
         Resident r = new Resident();
         r.setApartment(a);
         r.setFullName(fullName);
+        r.setPhone(phone);
         r.setIdNumber(idNumber);
         r.setRelation("Chủ hộ");
         r.setStatus(ResidenceStatus.PERMANENT);

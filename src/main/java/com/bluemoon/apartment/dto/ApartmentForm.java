@@ -30,4 +30,7 @@ public class ApartmentForm {
 
     @Pattern(regexp = "^(|0\\d{9})$", message = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.")
     private String phone;
+
+    @Pattern(regexp = "^(|\\d{12})$", message = "Số CCCD phải gồm đúng 12 chữ số.")
+    private String idNumber;
 }

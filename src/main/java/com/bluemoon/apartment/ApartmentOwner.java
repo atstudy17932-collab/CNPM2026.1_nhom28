@@ -20,14 +20,21 @@ public class ApartmentOwner {
     private String ownerName;
     @Column(length = 20)
     private String phone;
+    @Column(length = 20)
+    private String idNumber;
     @Column(nullable = false)
     private LocalDate fromDate;
     private LocalDate toDate;
 
     public ApartmentOwner(Apartment apartment, String ownerName, String phone, LocalDate fromDate) {
+        this(apartment, ownerName, phone, null, fromDate);
+    }
+
+    public ApartmentOwner(Apartment apartment, String ownerName, String phone, String idNumber, LocalDate fromDate) {
         this.apartment = apartment;
         this.ownerName = ownerName;
         this.phone = phone;
+        this.idNumber = idNumber;
         this.fromDate = fromDate;
     }
 }

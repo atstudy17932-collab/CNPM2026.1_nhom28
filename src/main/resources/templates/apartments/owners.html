@@ -15,18 +15,20 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th style="width:40%">Chủ hộ</th>
-          <th style="width:20%">Điện thoại</th>
-          <th style="width:20%">Từ ngày</th>
-          <th style="width:20%">Đến ngày</th>
+          <th style="width:32%">Chủ hộ</th>
+          <th style="width:16%">SĐT</th>
+          <th style="width:20%">CCCD</th>
+          <th style="width:16%">Từ ngày</th>
+          <th style="width:16%">Đến ngày</th>
         </tr>
       </thead>
       <tbody>
         <tr th:each="o : ${owners}">
           <td th:text="${o.ownerName}"></td>
           <td th:text="${o.phone}"></td>
+          <td th:text="${o.idNumber}"></td>
           <td th:text="${o.fromDate}"></td>
-          <td th:text="${o.toDate != null ? o.toDate : 'hiện tại'}"></td>
+          <td th:text="${o.toDate != null ? o.toDate : 'đến nay'}"></td>
         </tr>
       </tbody>
     </table>

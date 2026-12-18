@@ -23,6 +23,7 @@ public class ResidentService {
 
     private final ResidentRepository residents;
     private final ResidenceHistoryRepository histories;
+    private final ApartmentOwnerRepository owners;
     private final ApartmentService apartments;
     private final AuditService audit;
 
@@ -69,8 +70,9 @@ public class ResidentService {
         String phone = InputValidator.validatePhone(f.getPhone());
         String relation = InputValidator.validateRelation(f.getRelation());
         if (idn != null && residents.existsByIdNumber(idn)) throw new BusinessException("Số CCCD đã tồn tại.");
+        Apartment apt = apartments.get(f.getApartmentId());
         Resident r = new Resident();
-        r.setApartment(apartments.get(f.getApartmentId()));
+        r.setApartment(apt);
         r.setFullName(fullName);
         r.setIdNumber(idn);
         r.setPhone(phone);
@@ -79,14 +81,22 @@ public class ResidentService {
         r.setAvatarUrl(avatarUrl);
         residents.save(r);
         addHistory(r, f.getStatus(), f.getFromDate(), null, "");
+        if (isCurrentHeadRelation(relation)) {
+            syncResidentToApartment(apt, fullName, phone, idn, avatarUrl);
+        }
         audit.log("RESIDENT_CREATE", r.getFullName());
     }
 
-    /** Cập nhật thông tin nhân khẩu (họ tên, SĐT, CCCD, quan hệ, căn hộ, ảnh đại diện). */
+    /**
+     * Cập nhật thông tin nhân khẩu.
+     * Nếu nhân khẩu là chủ hộ hiện tại -> tự động đồng bộ 2 chiều lên ApartmentOwner (tên, SĐT, CCCD)
+     * và nếu có ảnh đại diện mới -> dùng luôn làm ảnh đại diện cho Apartment.
+     */
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void update(Long id, ResidentUpdateForm f, String avatarUrl) {
         Resident r = get(id);
+        boolean wasCurrentHead = isCurrentHeadRelation(r.getRelation());
         String fullName = InputValidator.validateFullName(f.getFullName(), "họ tên nhân khẩu");
         String phone = InputValidator.validatePhone(f.getPhone());
         String idn = InputValidator.validateIdNumber(f.getIdNumber());
@@ -94,7 +104,8 @@ public class ResidentService {
         if (idn != null && residents.existsByIdNumberAndIdNot(idn, id)) {
             throw new BusinessException("Số CCCD đã tồn tại ở nhân khẩu khác.");
         }
-        r.setApartment(apartments.get(f.getApartmentId()));
+        Apartment apt = apartments.get(f.getApartmentId());
+        r.setApartment(apt);
         r.setFullName(fullName);
         r.setPhone(phone);
         r.setIdNumber(idn);
@@ -103,6 +114,10 @@ public class ResidentService {
             r.setAvatarUrl(avatarUrl);
         }
         residents.save(r);
+
+        if (wasCurrentHead || isCurrentHeadRelation(relation)) {
+            syncResidentToApartment(apt, fullName, phone, idn, avatarUrl);
+        }
         audit.log("RESIDENT_UPDATE", r.getFullName());
     }
 
@@ -124,6 +139,20 @@ public class ResidentService {
         return histories.findByResidentIdOrderByFromDateDescIdDesc(id);
     }
 
+    private void syncResidentToApartment(Apartment apt, String fullName, String phone, String idn, String avatarUrl) {
+        if (apt == null) return;
+        if (apt.getId() != null) {
+            owners.findByApartmentIdAndToDateIsNull(apt.getId()).forEach(o -> {
+                o.setOwnerName(fullName);
+                o.setPhone(phone);
+                o.setIdNumber(idn);
+            });
+        }
+        if (avatarUrl != null && !avatarUrl.isBlank()) {
+            apt.setAvatarUrl(avatarUrl);
+        }
+    }
+
     private void addHistory(Resident r, ResidenceStatus s, LocalDate from, LocalDate to, String note) {
         ResidenceHistory h = new ResidenceHistory();
         h.setResident(r);
@@ -132,6 +161,12 @@ public class ResidentService {
         h.setToDate(to);
         h.setNote(note);
         histories.save(h);
+    }
+
+    public static boolean isCurrentHeadRelation(String relation) {
+        if (relation == null) return false;
+        String lower = relation.trim().toLowerCase(VI_LOCALE);
+        return lower.equals("chủ hộ");
     }
 
     public static boolean isOldHouseholdRelation(String relation) {
