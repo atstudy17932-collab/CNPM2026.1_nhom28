@@ -28,9 +28,12 @@ class ExportControllerTest {
     @Mock
     private ResidentService residentService;
 
+    @Mock
+    private AvatarStorage avatarStorage;
+
     @Test
     void apartmentExportCsv_writesValidCsv() throws Exception {
-        ApartmentController controller = new ApartmentController(apartmentService);
+        ApartmentController controller = new ApartmentController(apartmentService, avatarStorage);
         when(apartmentService.search("")).thenReturn(List.of(
                 new ApartmentRow(1L, "P101", 1, new BigDecimal("80.50"), "Nguyễn Văn A", "0901234567")
         ));
@@ -47,7 +50,7 @@ class ExportControllerTest {
 
     @Test
     void apartmentExportExcel_writesValidXlsx() throws Exception {
-        ApartmentController controller = new ApartmentController(apartmentService);
+        ApartmentController controller = new ApartmentController(apartmentService, avatarStorage);
         when(apartmentService.search("")).thenReturn(List.of(
                 new ApartmentRow(1L, "P101", 1, new BigDecimal("80.50"), "Nguyễn Văn A", "0901234567")
         ));
@@ -76,7 +79,7 @@ class ExportControllerTest {
 
     @Test
     void residentExportCsv_writesValidCsv() throws Exception {
-        ResidentController controller = new ResidentController(residentService, apartmentService);
+        ResidentController controller = new ResidentController(residentService, apartmentService, avatarStorage);
         Apartment apt = new Apartment("P101", 1, new BigDecimal("80.00"));
         Resident r = new Resident();
         r.setFullName("Trần Thị B");
@@ -99,7 +102,7 @@ class ExportControllerTest {
 
     @Test
     void residentExportExcel_writesValidXlsx() throws Exception {
-        ResidentController controller = new ResidentController(residentService, apartmentService);
+        ResidentController controller = new ResidentController(residentService, apartmentService, avatarStorage);
         Apartment apt = new Apartment("P101", 1, new BigDecimal("80.00"));
         Resident r = new Resident();
         r.setFullName("Trần Thị B");

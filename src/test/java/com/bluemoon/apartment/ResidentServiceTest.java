@@ -1,6 +1,7 @@
 package com.bluemoon.apartment;
 
 import com.bluemoon.apartment.dto.ResidentForm;
+import com.bluemoon.apartment.dto.ResidentUpdateForm;
 import com.bluemoon.audit.AuditService;
 import com.bluemoon.common.BusinessException;
 import org.junit.jupiter.api.Test;
@@ -159,6 +160,50 @@ class ResidentServiceTest {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.changeStatus(1L, ResidenceStatus.TEMP_RESIDENT, from, to, ""));
         assertEquals("Ngày kết thúc không được trước ngày bắt đầu.", ex.getMessage());
+    }
+
+    @Test
+    void update_success_updatesFieldsAndAvatar() {
+        Apartment a502 = new Apartment("502", 5, new BigDecimal("68.00"));
+        Resident existing = new Resident();
+        existing.setFullName("Tên Cũ");
+
+        ResidentUpdateForm form = new ResidentUpdateForm();
+        form.setApartmentId(2L);
+        form.setFullName("Nguyễn Thị Lan");
+        form.setPhone("0912345678");
+        form.setIdNumber("001200123456");
+        form.setRelation("Vợ");
+
+        when(residents.findById(10L)).thenReturn(Optional.of(existing));
+        when(residents.existsByIdNumberAndIdNot("001200123456", 10L)).thenReturn(false);
+        when(apartments.get(2L)).thenReturn(a502);
+
+        service.update(10L, form, "/apartments/avatars/pic.png");
+
+        assertEquals("Nguyễn Thị Lan", existing.getFullName());
+        assertEquals("0912345678", existing.getPhone());
+        assertEquals("001200123456", existing.getIdNumber());
+        assertEquals("Vợ", existing.getRelation());
+        assertEquals("/apartments/avatars/pic.png", existing.getAvatarUrl());
+        verify(residents).save(existing);
+        verify(audit).log("RESIDENT_UPDATE", "Nguyễn Thị Lan");
+    }
+
+    @Test
+    void update_duplicateCccdOfAnotherResident_throwsBusinessException() {
+        Resident existing = new Resident();
+        existing.setFullName("Nguyễn Văn An");
+
+        ResidentUpdateForm form = new ResidentUpdateForm();
+        form.setApartmentId(1L);
+        form.setFullName("Nguyễn Văn An");
+        form.setIdNumber("001200123456");
+
+        when(residents.findById(10L)).thenReturn(Optional.of(existing));
+        when(residents.existsByIdNumberAndIdNot("001200123456", 10L)).thenReturn(true);
+
+        assertThrows(BusinessException.class, () -> service.update(10L, form, null));
     }
 
     private Resident makeResident(Apartment apt, String name, String relation) {
