@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
     boolean existsByIdNumber(String idNumber);
+    boolean existsByIdNumberAndIdNot(String idNumber, Long id);
     boolean existsByApartmentIdAndFullNameIgnoreCase(Long apartmentId, String fullName);
     List<Resident> findByApartmentId(Long apartmentId);
     List<Resident> findByApartmentIdAndRelation(Long apartmentId, String relation);

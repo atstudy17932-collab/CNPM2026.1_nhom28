@@ -2,6 +2,7 @@ package com.bluemoon.apartment;
 
 import com.bluemoon.apartment.dto.PageResult;
 import com.bluemoon.apartment.dto.ResidentForm;
+import com.bluemoon.apartment.dto.ResidentUpdateForm;
 import com.bluemoon.common.CsvWriter;
 import com.bluemoon.common.ExcelWriter;
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,6 +12,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
@@ -23,13 +25,16 @@ import java.util.List;
 public class ResidentController {
     private final ResidentService service;
     private final ApartmentService apartments;
+    private final AvatarStorage avatarStorage;
 
     @GetMapping
     public String list(@RequestParam(defaultValue = "") String q,
                        @RequestParam(defaultValue = "1") int page,
                        Model model) {
-        PageResult<Resident> paged = PageResult.of(service.search(q), page, PageResult.DEFAULT_PAGE_SIZE);
+        List<Resident> filtered = service.search(q);
+        PageResult<Resident> paged = PageResult.of(filtered, page, PageResult.DEFAULT_PAGE_SIZE);
         model.addAttribute("residents", paged.items());
+        model.addAttribute("allResidents", service.search(""));
         model.addAttribute("pager", paged);
         model.addAttribute("apartments", apartments.search(""));
         model.addAttribute("statuses", ResidenceStatus.values());
@@ -39,9 +44,23 @@ public class ResidentController {
     }
 
     @PostMapping
-    public String create(@Valid ResidentForm form, RedirectAttributes ra) {
-        service.create(form);
+    public String create(@Valid ResidentForm form,
+                         @RequestParam(required = false) MultipartFile avatar,
+                         RedirectAttributes ra) {
+        String avatarUrl = avatarStorage.store(avatar);
+        service.create(form, avatarUrl);
         ra.addFlashAttribute("msg", "Đã thêm nhân khẩu.");
+        return "redirect:/residents";
+    }
+
+    @PostMapping("/{id}/update")
+    public String update(@PathVariable Long id,
+                         @Valid ResidentUpdateForm form,
+                         @RequestParam(required = false) MultipartFile avatar,
+                         RedirectAttributes ra) {
+        String avatarUrl = avatarStorage.store(avatar);
+        service.update(id, form, avatarUrl);
+        ra.addFlashAttribute("msg", "Đã cập nhật thông tin nhân khẩu.");
         return "redirect:/residents";
     }
 

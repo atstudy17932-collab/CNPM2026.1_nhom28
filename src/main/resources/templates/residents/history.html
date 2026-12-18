@@ -25,7 +25,7 @@
         <tr th:each="h : ${history}">
           <td th:text="${h.status.label}"></td>
           <td th:text="${h.fromDate}"></td>
-          <td th:text="${h.toDate}"></td>
+          <td th:text="${h.toDate != null ? h.toDate : 'đến nay'}"></td>
           <td th:text="${h.note}"></td>
         </tr>
       </tbody>

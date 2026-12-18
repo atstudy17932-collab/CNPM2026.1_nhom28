@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
@@ -21,6 +22,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ApartmentController {
     private final ApartmentService service;
+    private final AvatarStorage avatarStorage;
 
     @GetMapping
     public String list(@RequestParam(defaultValue = "") String q,
@@ -36,9 +38,22 @@ public class ApartmentController {
     }
 
     @PostMapping
-    public String create(@Valid ApartmentForm form, RedirectAttributes ra) {
-        service.create(form);
+    public String create(@Valid ApartmentForm form,
+                         @RequestParam(required = false) MultipartFile avatar,
+                         RedirectAttributes ra) {
+        String avatarUrl = avatarStorage.store(avatar);
+        service.create(form, avatarUrl);
         ra.addFlashAttribute("msg", "Đã thêm căn hộ " + form.getCode().trim() + ".");
+        return "redirect:/apartments";
+    }
+
+    @PostMapping("/{id}/avatar")
+    public String updateAvatar(@PathVariable Long id,
+                               @RequestParam("avatar") MultipartFile avatar,
+                               RedirectAttributes ra) {
+        String avatarUrl = avatarStorage.store(avatar);
+        service.updateAvatar(id, avatarUrl);
+        ra.addFlashAttribute("msg", "Đã cập nhật ảnh đại diện căn hộ.");
         return "redirect:/apartments";
     }
 

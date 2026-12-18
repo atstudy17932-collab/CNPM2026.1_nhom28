@@ -1,6 +1,7 @@
 package com.bluemoon.apartment;
 
 import com.bluemoon.apartment.dto.ResidentForm;
+import com.bluemoon.apartment.dto.ResidentUpdateForm;
 import com.bluemoon.audit.AuditService;
 import com.bluemoon.common.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -57,19 +58,52 @@ public class ResidentService {
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void create(ResidentForm f) {
+        create(f, null);
+    }
+
+    @PreAuthorize("hasRole('CHAIR')")
+    @Transactional
+    public void create(ResidentForm f, String avatarUrl) {
         String fullName = InputValidator.validateFullName(f.getFullName(), "họ tên nhân khẩu");
         String idn = InputValidator.validateIdNumber(f.getIdNumber());
+        String phone = InputValidator.validatePhone(f.getPhone());
         String relation = InputValidator.validateRelation(f.getRelation());
         if (idn != null && residents.existsByIdNumber(idn)) throw new BusinessException("Số CCCD đã tồn tại.");
         Resident r = new Resident();
         r.setApartment(apartments.get(f.getApartmentId()));
         r.setFullName(fullName);
         r.setIdNumber(idn);
+        r.setPhone(phone);
         r.setRelation(relation);
         r.setStatus(f.getStatus());
+        r.setAvatarUrl(avatarUrl);
         residents.save(r);
         addHistory(r, f.getStatus(), f.getFromDate(), null, "");
         audit.log("RESIDENT_CREATE", r.getFullName());
+    }
+
+    /** Cập nhật thông tin nhân khẩu (họ tên, SĐT, CCCD, quan hệ, căn hộ, ảnh đại diện). */
+    @PreAuthorize("hasRole('CHAIR')")
+    @Transactional
+    public void update(Long id, ResidentUpdateForm f, String avatarUrl) {
+        Resident r = get(id);
+        String fullName = InputValidator.validateFullName(f.getFullName(), "họ tên nhân khẩu");
+        String phone = InputValidator.validatePhone(f.getPhone());
+        String idn = InputValidator.validateIdNumber(f.getIdNumber());
+        String relation = InputValidator.validateRelation(f.getRelation());
+        if (idn != null && residents.existsByIdNumberAndIdNot(idn, id)) {
+            throw new BusinessException("Số CCCD đã tồn tại ở nhân khẩu khác.");
+        }
+        r.setApartment(apartments.get(f.getApartmentId()));
+        r.setFullName(fullName);
+        r.setPhone(phone);
+        r.setIdNumber(idn);
+        r.setRelation(relation);
+        if (avatarUrl != null && !avatarUrl.isBlank()) {
+            r.setAvatarUrl(avatarUrl);
+        }
+        residents.save(r);
+        audit.log("RESIDENT_UPDATE", r.getFullName());
     }
 
     /** Đổi trạng thái cư trú (tạm trú, tạm vắng...). Lịch sử cũ được giữ lại. */

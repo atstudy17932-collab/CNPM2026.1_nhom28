@@ -39,15 +39,34 @@ public class ApartmentService {
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void create(ApartmentForm f) {
+        create(f, null);
+    }
+
+    @PreAuthorize("hasRole('CHAIR')")
+    @Transactional
+    public void create(ApartmentForm f, String avatarUrl) {
         String code = InputValidator.validateApartmentCode(f.getCode());
         if (apartments.existsByCode(code)) throw new BusinessException("Số căn hộ đã tồn tại.");
         String ownerName = InputValidator.validateFullName(f.getOwnerName(), "tên chủ hộ");
         String phone = InputValidator.validatePhone(f.getPhone());
         LocalDate today = LocalDate.now();
-        Apartment a = apartments.save(new Apartment(code, f.getFloorNo(), f.getArea()));
+        Apartment entity = new Apartment(code, f.getFloorNo(), f.getArea());
+        entity.setAvatarUrl(avatarUrl);
+        Apartment a = apartments.save(entity);
         owners.save(new ApartmentOwner(a, ownerName, phone, today));
-        syncOwnerAsResident(a, ownerName, today, "Chủ hộ ban đầu");
+        syncOwnerAsResident(a, ownerName, phone, today, "Chủ hộ ban đầu");
         audit.log("APARTMENT_CREATE", code);
+    }
+
+    @PreAuthorize("hasRole('CHAIR')")
+    @Transactional
+    public void updateAvatar(Long apartmentId, String avatarUrl) {
+        if (avatarUrl == null || avatarUrl.isBlank()) {
+            throw new BusinessException("Chọn tệp ảnh đại diện hợp lệ.");
+        }
+        Apartment a = get(apartmentId);
+        a.setAvatarUrl(avatarUrl);
+        audit.log("APARTMENT_AVATAR", a.getCode());
     }
 
     /**
@@ -86,7 +105,7 @@ public class ApartmentService {
             }
         }
 
-        syncOwnerAsResident(a, validNewOwner, today, "Chuyển đổi chủ hộ");
+        syncOwnerAsResident(a, validNewOwner, validPhone, today, "Chuyển đổi chủ hộ");
         audit.log("OWNER_CHANGE", a.getCode() + " -> " + validNewOwner);
     }
 
@@ -95,13 +114,14 @@ public class ApartmentService {
         return owners.findByApartmentIdOrderByFromDateDescIdDesc(apartmentId);
     }
 
-    private void syncOwnerAsResident(Apartment a, String ownerName, LocalDate fromDate, String note) {
+    private void syncOwnerAsResident(Apartment a, String ownerName, String phone, LocalDate fromDate, String note) {
         if (a.getId() != null && residents.existsByApartmentIdAndFullNameIgnoreCase(a.getId(), ownerName)) {
             return;
         }
         Resident r = new Resident();
         r.setApartment(a);
         r.setFullName(ownerName);
+        r.setPhone(phone);
         r.setRelation("Chủ hộ");
         r.setStatus(ResidenceStatus.PERMANENT);
         residents.save(r);
