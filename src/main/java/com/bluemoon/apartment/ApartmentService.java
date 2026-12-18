@@ -18,6 +18,8 @@ import java.util.List;
 public class ApartmentService {
     private final ApartmentRepository apartments;
     private final ApartmentOwnerRepository owners;
+    private final ResidentRepository residents;
+    private final ResidenceHistoryRepository histories;
     private final AuditService audit;
 
     @Transactional(readOnly = true)
@@ -35,24 +37,52 @@ public class ApartmentService {
     public void create(ApartmentForm f) {
         String code = f.getCode().trim();
         if (apartments.existsByCode(code)) throw new BusinessException("Số căn hộ đã tồn tại.");
+        String ownerName = f.getOwnerName().trim();
+        LocalDate today = LocalDate.now();
         Apartment a = apartments.save(new Apartment(code, f.getFloorNo(), f.getArea()));
-        owners.save(new ApartmentOwner(a, f.getOwnerName().trim(), f.getPhone(), LocalDate.now()));
+        owners.save(new ApartmentOwner(a, ownerName, f.getPhone(), today));
+        syncOwnerAsResident(a, ownerName, today, "Chủ hộ ban đầu");
         audit.log("APARTMENT_CREATE", code);
     }
 
-    /** Đổi chủ hộ: chủ cũ được đóng (toDate), không bị xóa nên vẫn giữ lịch sử. */
+    /** Đổi chủ hộ: chủ cũ được đóng (toDate), không bị xóa nên vẫn giữ lịch sử; đồng bộ sang bảng nhân khẩu. */
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void changeOwner(Long apartmentId, String newOwner, String phone) {
         if (newOwner == null || newOwner.isBlank()) throw new BusinessException("Nhập tên chủ hộ mới.");
         Apartment a = get(apartmentId);
-        owners.findByApartmentIdAndToDateIsNull(apartmentId).forEach(o -> o.setToDate(LocalDate.now()));
-        owners.save(new ApartmentOwner(a, newOwner.trim(), phone, LocalDate.now()));
-        audit.log("OWNER_CHANGE", a.getCode() + " -> " + newOwner.trim());
+        String trimmedNewOwner = newOwner.trim();
+        LocalDate today = LocalDate.now();
+        owners.findByApartmentIdAndToDateIsNull(apartmentId).forEach(o -> o.setToDate(today));
+        owners.save(new ApartmentOwner(a, trimmedNewOwner, phone, today));
+        // Cập nhật quan hệ của chủ hộ cũ trong danh sách nhân khẩu (giữ nguyên hồ sơ lịch sử)
+        residents.findByApartmentIdAndRelation(apartmentId, "Chủ hộ")
+                .forEach(r -> r.setRelation("Chủ hộ cũ"));
+        syncOwnerAsResident(a, trimmedNewOwner, today, "Chuyển đổi chủ hộ");
+        audit.log("OWNER_CHANGE", a.getCode() + " -> " + trimmedNewOwner);
     }
 
     @Transactional(readOnly = true)
     public List<ApartmentOwner> ownerHistory(Long apartmentId) {
         return owners.findByApartmentIdOrderByFromDateDescIdDesc(apartmentId);
+    }
+
+    private void syncOwnerAsResident(Apartment a, String ownerName, LocalDate fromDate, String note) {
+        if (a.getId() != null && residents.existsByApartmentIdAndFullNameIgnoreCase(a.getId(), ownerName)) {
+            return;
+        }
+        Resident r = new Resident();
+        r.setApartment(a);
+        r.setFullName(ownerName);
+        r.setRelation("Chủ hộ");
+        r.setStatus(ResidenceStatus.PERMANENT);
+        residents.save(r);
+
+        ResidenceHistory h = new ResidenceHistory();
+        h.setResident(r);
+        h.setStatus(ResidenceStatus.PERMANENT);
+        h.setFromDate(fromDate);
+        h.setNote(note);
+        histories.save(h);
     }
 }

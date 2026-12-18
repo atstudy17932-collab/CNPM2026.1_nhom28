@@ -8,6 +8,8 @@ import java.util.List;
 
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
     boolean existsByIdNumber(String idNumber);
+    boolean existsByApartmentIdAndFullNameIgnoreCase(Long apartmentId, String fullName);
+    List<Resident> findByApartmentIdAndRelation(Long apartmentId, String relation);
 
     @Query("select r from Resident r where lower(r.fullName) like lower(concat('%', :q, '%')) "
             + "or r.idNumber like concat('%', :q, '%') or lower(r.apartment.code) like lower(concat('%', :q, '%')) "
