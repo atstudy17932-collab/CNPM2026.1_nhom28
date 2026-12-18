@@ -2,6 +2,12 @@
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
 <head th:replace="~{fragments/layout :: head('Căn hộ')}"></head>
 <body>
+<style>
+  .data-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .data-table th, .data-table td { word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+  .pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; }
+  .pager a { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; text-decoration: none; }
+</style>
 <div th:replace="~{fragments/layout :: nav}"></div>
 <main>
   <div th:replace="~{fragments/layout :: flash}"></div>
@@ -12,33 +18,53 @@
       <a th:href="@{/apartments/export.csv(q=${q})}">Xuất CSV</a>
       <a th:href="@{/apartments/export.xlsx(q=${q})}">Xuất Excel (.xlsx)</a>
     </form>
-    <table>
-      <tr><th>Căn hộ</th><th>Tầng</th><th>Diện tích</th><th>Chủ hộ</th><th>Điện thoại</th><th></th></tr>
-      <tr th:each="r : ${rows}">
-        <td th:text="${r.code}"></td><td th:text="${r.floorNo}"></td><td th:text="${r.area} + ' m²'"></td>
-        <td th:text="${r.ownerName}"></td><td th:text="${r.phone}"></td>
-        <td><a th:href="@{/apartments/{id}/owners(id=${r.id})}">Lịch sử chủ hộ</a></td>
-      </tr>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:12%">Căn hộ</th>
+          <th style="width:8%">Tầng</th>
+          <th style="width:14%">Diện tích</th>
+          <th style="width:34%">Chủ hộ</th>
+          <th style="width:16%">Điện thoại</th>
+          <th style="width:16%">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="r : ${rows}">
+          <td th:text="${r.code}"></td>
+          <td th:text="${r.floorNo}"></td>
+          <td th:text="${r.area} + ' m²'"></td>
+          <td th:text="${r.ownerName}"></td>
+          <td th:text="${r.phone}"></td>
+          <td><a th:href="@{/apartments/{id}/owners(id=${r.id})}">Lịch sử chủ hộ</a></td>
+        </tr>
+      </tbody>
     </table>
+    <div class="pager" th:if="${pager != null}">
+      <a th:if="${pager.hasPrev()}" th:href="@{/apartments(q=${q}, page=${pager.page - 1})}">← Trang trước</a>
+      <span>Trang <strong th:text="${pager.page}"></strong> / <strong th:text="${pager.totalPages}"></strong>
+        (Tổng <span th:text="${pager.totalItems}"></span> căn hộ – tối đa 10/trang)</span>
+      <a th:if="${pager.hasNext()}" th:href="@{/apartments(q=${q}, page=${pager.page + 1})}">Trang sau →</a>
+    </div>
   </div>
   <div class="card" sec:authorize="hasRole('CHAIR')">
     <h3>Thêm căn hộ</h3>
     <form th:action="@{/apartments}" method="post">
       <div class="row">
-        <label>Số căn hộ<input name="code" required></label>
-        <label>Tầng<input type="number" name="floorNo" required></label>
-        <label>Diện tích (m²)<input type="number" step="0.01" name="area" required></label>
-        <label>Chủ hộ<input name="ownerName" required></label>
-        <label>Điện thoại<input name="phone"></label>
+        <label>Số căn hộ<input name="code" maxlength="20" pattern="[A-Za-z0-9-]+" title="Chỉ gồm chữ, số hoặc dấu '-'" required></label>
+        <label>Tầng<input type="number" name="floorNo" min="0" max="100" required></label>
+        <label>Diện tích (m²)<input type="number" step="0.01" min="0.01" max="10000" name="area" required></label>
+        <label>Chủ hộ<input name="ownerName" maxlength="100" title="Chỉ gồm chữ cái tiếng Việt và khoảng trắng, không chứa số" required></label>
+        <label>Điện thoại<input name="phone" maxlength="10" pattern="0[0-9]{9}" title="10 chữ số bắt đầu bằng số 0"></label>
         <button>Thêm căn hộ</button>
       </div>
     </form>
     <h3>Đổi chủ hộ</h3>
     <form method="post" th:action="@{/apartments/0/owner}" onsubmit="this.action=this.action.replace('/0/','/'+this.apt.value+'/')">
       <div class="row">
-        <label>Căn hộ<select name="apt"><option th:each="r : ${rows}" th:value="${r.id}" th:text="${r.code}"></option></select></label>
-        <label>Chủ hộ mới<input name="ownerName" required></label>
-        <label>Điện thoại<input name="phone"></label>
+        <label>Căn hộ<select name="apt"><option th:each="r : ${allApartments}" th:value="${r.id}" th:text="${r.code + ' – ' + r.ownerName}"></option></select></label>
+        <label>Chủ hộ mới<input name="ownerName" maxlength="100" title="Chỉ gồm chữ cái tiếng Việt và khoảng trắng, không chứa số" required></label>
+        <label>Điện thoại<input name="phone" maxlength="10" pattern="0[0-9]{9}" title="10 chữ số bắt đầu bằng số 0"></label>
         <button>Đổi chủ hộ</button>
       </div>
     </form>

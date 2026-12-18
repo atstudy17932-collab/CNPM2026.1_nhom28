@@ -1,6 +1,8 @@
 package com.bluemoon.apartment;
 
 import com.bluemoon.apartment.dto.ApartmentForm;
+import com.bluemoon.apartment.dto.ApartmentRow;
+import com.bluemoon.apartment.dto.PageResult;
 import com.bluemoon.common.CsvWriter;
 import com.bluemoon.common.ExcelWriter;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,8 +23,14 @@ public class ApartmentController {
     private final ApartmentService service;
 
     @GetMapping
-    public String list(@RequestParam(defaultValue = "") String q, Model model) {
-        model.addAttribute("rows", service.search(q));
+    public String list(@RequestParam(defaultValue = "") String q,
+                       @RequestParam(defaultValue = "1") int page,
+                       Model model) {
+        List<ApartmentRow> all = service.search(q);
+        PageResult<ApartmentRow> paged = PageResult.of(all, page, PageResult.DEFAULT_PAGE_SIZE);
+        model.addAttribute("rows", paged.items());
+        model.addAttribute("allApartments", service.search(""));
+        model.addAttribute("pager", paged);
         model.addAttribute("q", q);
         return "apartments/list";
     }
@@ -30,7 +38,7 @@ public class ApartmentController {
     @PostMapping
     public String create(@Valid ApartmentForm form, RedirectAttributes ra) {
         service.create(form);
-        ra.addFlashAttribute("msg", "Đã thêm căn hộ " + form.getCode() + ".");
+        ra.addFlashAttribute("msg", "Đã thêm căn hộ " + form.getCode().trim() + ".");
         return "redirect:/apartments";
     }
 
@@ -38,14 +46,18 @@ public class ApartmentController {
     public String changeOwner(@PathVariable Long id, @RequestParam String ownerName,
                               @RequestParam(defaultValue = "") String phone, RedirectAttributes ra) {
         service.changeOwner(id, ownerName, phone);
-        ra.addFlashAttribute("msg", "Đã đổi chủ hộ. Hồ sơ chủ cũ được giữ lại.");
+        ra.addFlashAttribute("msg", "Đã đổi chủ hộ. Hồ sơ chủ cũ được giữ lại và đồng bộ sang nhân khẩu.");
         return "redirect:/apartments";
     }
 
     @GetMapping("/{id}/owners")
-    public String owners(@PathVariable Long id, Model model) {
+    public String owners(@PathVariable Long id,
+                         @RequestParam(defaultValue = "1") int page,
+                         Model model) {
+        PageResult<ApartmentOwner> paged = PageResult.of(service.ownerHistory(id), page, PageResult.DEFAULT_PAGE_SIZE);
         model.addAttribute("apartment", service.get(id));
-        model.addAttribute("owners", service.ownerHistory(id));
+        model.addAttribute("owners", paged.items());
+        model.addAttribute("pager", paged);
         return "apartments/owners";
     }
 

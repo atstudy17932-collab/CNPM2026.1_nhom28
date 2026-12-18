@@ -1,5 +1,6 @@
 package com.bluemoon.apartment;
 
+import com.bluemoon.apartment.dto.PageResult;
 import com.bluemoon.apartment.dto.ResidentForm;
 import com.bluemoon.common.CsvWriter;
 import com.bluemoon.common.ExcelWriter;
@@ -24,8 +25,12 @@ public class ResidentController {
     private final ApartmentService apartments;
 
     @GetMapping
-    public String list(@RequestParam(defaultValue = "") String q, Model model) {
-        model.addAttribute("residents", service.search(q));
+    public String list(@RequestParam(defaultValue = "") String q,
+                       @RequestParam(defaultValue = "1") int page,
+                       Model model) {
+        PageResult<Resident> paged = PageResult.of(service.search(q), page, PageResult.DEFAULT_PAGE_SIZE);
+        model.addAttribute("residents", paged.items());
+        model.addAttribute("pager", paged);
         model.addAttribute("apartments", apartments.search(""));
         model.addAttribute("statuses", ResidenceStatus.values());
         model.addAttribute("q", q);
@@ -51,9 +56,13 @@ public class ResidentController {
     }
 
     @GetMapping("/{id}/history")
-    public String history(@PathVariable Long id, Model model) {
+    public String history(@PathVariable Long id,
+                          @RequestParam(defaultValue = "1") int page,
+                          Model model) {
+        PageResult<ResidenceHistory> paged = PageResult.of(service.history(id), page, PageResult.DEFAULT_PAGE_SIZE);
         model.addAttribute("resident", service.get(id));
-        model.addAttribute("history", service.history(id));
+        model.addAttribute("history", paged.items());
+        model.addAttribute("pager", paged);
         return "residents/history";
     }
 

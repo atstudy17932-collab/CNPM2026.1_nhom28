@@ -2,6 +2,16 @@
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
 <head th:replace="~{fragments/layout :: head('Nhân khẩu')}"></head>
 <body>
+<style>
+  .data-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .data-table th, .data-table td { word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+  .old-owner-row { background: #f8fafc; color: #64748b; }
+  .status-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+  .status-form .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #475569; }
+  .status-form select, .status-form input[type="date"] { max-width: 132px; font-size: 12px; }
+  .pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; }
+  .pager a { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; text-decoration: none; }
+</style>
 <div th:replace="~{fragments/layout :: nav}"></div>
 <main>
   <div th:replace="~{fragments/layout :: flash}"></div>
@@ -12,32 +22,62 @@
       <a th:href="@{/residents/export.csv(q=${q})}">Xuất CSV</a>
       <a th:href="@{/residents/export.xlsx(q=${q})}">Xuất Excel (.xlsx)</a>
     </form>
-    <table>
-      <tr><th>Họ tên</th><th>Căn hộ</th><th>Quan hệ</th><th>CCCD</th><th>Cư trú</th><th></th></tr>
-      <tr th:each="r : ${residents}">
-        <td th:text="${r.fullName}"></td><td th:text="${r.apartment.code}"></td><td th:text="${r.relation}"></td>
-        <td th:text="${r.idNumber}"></td><td th:text="${r.status.label}"></td>
-        <td>
-          <a th:href="@{/residents/{id}/history(id=${r.id})}">Lịch sử</a>
-          <form sec:authorize="hasRole('CHAIR')" th:action="@{/residents/{id}/status(id=${r.id})}" method="post" class="row">
-            <select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == r.status}"></option></select>
-            <input type="date" name="fromDate" th:value="${today}" required>
-            <input type="date" name="toDate" title="Đến ngày (nếu có)">
-            <button class="s">Cập nhật</button>
-          </form>
-        </td>
-      </tr>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:17%">Họ tên</th>
+          <th style="width:7%">Căn hộ</th>
+          <th style="width:11%">Quan hệ</th>
+          <th style="width:13%">CCCD</th>
+          <th style="width:10%">Cư trú</th>
+          <th style="width:7%">Lịch sử</th>
+          <th style="width:35%" sec:authorize="hasRole('CHAIR')">Cập nhật trạng thái cư trú (Trạng thái / Từ ngày / Đến ngày)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="r : ${residents}"
+            th:classappend="${r.relation != null and (#strings.containsIgnoreCase(r.relation, 'chủ cũ') or #strings.containsIgnoreCase(r.relation, 'chủ hộ cũ'))} ? 'old-owner-row' : ''">
+          <td th:text="${r.fullName}"></td>
+          <td th:text="${r.apartment.code}"></td>
+          <td th:text="${r.relation}"></td>
+          <td th:text="${r.idNumber}"></td>
+          <td th:text="${r.status.label}"></td>
+          <td><a th:href="@{/residents/{id}/history(id=${r.id})}">Lịch sử</a></td>
+          <td sec:authorize="hasRole('CHAIR')">
+            <form th:action="@{/residents/{id}/status(id=${r.id})}" method="post" class="status-form">
+              <label class="field">Trạng thái cư trú
+                <select name="status">
+                  <option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == r.status}"></option>
+                </select>
+              </label>
+              <label class="field">Từ ngày
+                <input type="date" name="fromDate" th:value="${today}" required>
+              </label>
+              <label class="field">Đến ngày
+                <input type="date" name="toDate" title="Đến ngày (để trống nếu chưa xác định)">
+              </label>
+              <button class="s">Cập nhật</button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
     </table>
+    <div class="pager" th:if="${pager != null}">
+      <a th:if="${pager.hasPrev()}" th:href="@{/residents(q=${q}, page=${pager.page - 1})}">← Trang trước</a>
+      <span>Trang <strong th:text="${pager.page}"></strong> / <strong th:text="${pager.totalPages}"></strong>
+        (Tổng <span th:text="${pager.totalItems}"></span> nhân khẩu – tối đa 10/trang)</span>
+      <a th:if="${pager.hasNext()}" th:href="@{/residents(q=${q}, page=${pager.page + 1})}">Trang sau →</a>
+    </div>
   </div>
   <div class="card" sec:authorize="hasRole('CHAIR')">
     <h3>Thêm nhân khẩu</h3>
     <form th:action="@{/residents}" method="post">
       <div class="row">
         <label>Căn hộ<select name="apartmentId"><option th:each="a : ${apartments}" th:value="${a.id}" th:text="${a.code + ' – ' + a.ownerName}"></option></select></label>
-        <label>Họ tên<input name="fullName" required></label>
-        <label>CCCD<input name="idNumber"></label>
-        <label>Quan hệ với chủ hộ<input name="relation"></label>
-        <label>Cư trú<select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}"></option></select></label>
+        <label>Họ tên<input name="fullName" maxlength="100" title="Chỉ gồm chữ cái tiếng Việt và khoảng trắng, không chứa số" required></label>
+        <label>CCCD (12 số)<input name="idNumber" maxlength="12" pattern="[0-9]{12}" title="Đúng 12 chữ số (3 số đầu mã tỉnh từ 001 đến 096)"></label>
+        <label>Quan hệ với chủ hộ<input name="relation" maxlength="50" placeholder="VD: Vợ, Chồng, Bố, Mẹ, Con..."></label>
+        <label>Trạng thái cư trú<select name="status"><option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}"></option></select></label>
         <label>Từ ngày<input type="date" name="fromDate" th:value="${today}" required></label>
         <button>Thêm nhân khẩu</button>
       </div>

@@ -2,15 +2,40 @@
 <html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
 <head th:replace="~{fragments/layout :: head('Lịch sử chủ hộ')}"></head>
 <body>
+<style>
+  .data-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .data-table th, .data-table td { word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+  .pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; }
+  .pager a { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; text-decoration: none; }
+</style>
 <div th:replace="~{fragments/layout :: nav}"></div>
 <main>
   <div class="card">
     <h3>Lịch sử chủ hộ – căn hộ <span th:text="${apartment.code}"></span></h3>
-    <table>
-      <tr><th>Chủ hộ</th><th>Điện thoại</th><th>Từ ngày</th><th>Đến ngày</th></tr>
-      <tr th:each="o : ${owners}"><td th:text="${o.ownerName}"></td><td th:text="${o.phone}"></td>
-        <td th:text="${o.fromDate}"></td><td th:text="${o.toDate != null ? o.toDate : 'hiện tại'}"></td></tr>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:40%">Chủ hộ</th>
+          <th style="width:20%">Điện thoại</th>
+          <th style="width:20%">Từ ngày</th>
+          <th style="width:20%">Đến ngày</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="o : ${owners}">
+          <td th:text="${o.ownerName}"></td>
+          <td th:text="${o.phone}"></td>
+          <td th:text="${o.fromDate}"></td>
+          <td th:text="${o.toDate != null ? o.toDate : 'hiện tại'}"></td>
+        </tr>
+      </tbody>
     </table>
+    <div class="pager" th:if="${pager != null}">
+      <a th:if="${pager.hasPrev()}" th:href="@{/apartments/{id}/owners(id=${apartment.id}, page=${pager.page - 1})}">← Trang trước</a>
+      <span>Trang <strong th:text="${pager.page}"></strong> / <strong th:text="${pager.totalPages}"></strong>
+        (Tổng <span th:text="${pager.totalItems}"></span> bản ghi – tối đa 10/trang)</span>
+      <a th:if="${pager.hasNext()}" th:href="@{/apartments/{id}/owners(id=${apartment.id}, page=${pager.page + 1})}">Trang sau →</a>
+    </div>
     <p><a th:href="@{/apartments}">← Quay lại</a></p>
   </div>
 </main>
