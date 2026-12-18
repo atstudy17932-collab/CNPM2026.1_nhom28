@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Dữ liệu mẫu: 12 căn hộ, chủ hộ và tự động đồng bộ toàn bộ chủ hộ sang danh sách nhân khẩu. */
+/** Dữ liệu mẫu: 12 căn hộ, chủ hộ và tự động đồng bộ chủ hộ hiện tại / chủ hộ cũ sang danh sách nhân khẩu. */
 @Component
 @Order(2)
 @RequiredArgsConstructor
@@ -39,11 +39,18 @@ public class ApartmentSeeder implements CommandLineRunner {
             return;
         }
 
-        // Đồng bộ các chủ hộ hiện tại chưa có trong bảng resident (trường hợp DB đã có sẵn từ lần chạy cũ)
-        for (ApartmentOwner owner : owners.findByToDateIsNull()) {
-            Apartment a = owner.getApartment();
-            if (!residents.existsByApartmentIdAndFullNameIgnoreCase(a.getId(), owner.getOwnerName())) {
-                saveResidentWithHistory(a, owner.getOwnerName(), null, owner.getFromDate());
+        // Đồng bộ DB sẵn có:
+        // 1) Chủ hộ nào không còn là chủ hộ hiện tại nhưng vẫn ghi "Chủ hộ" -> đổi thành "Chủ hộ cũ"
+        // 2) Chủ hộ hiện tại chưa có trong bảng resident -> bổ sung vào resident + residence_history
+        for (ApartmentOwner currentOwner : owners.findByToDateIsNull()) {
+            Apartment a = currentOwner.getApartment();
+            for (Resident r : residents.findByApartmentIdAndRelation(a.getId(), "Chủ hộ")) {
+                if (r.getFullName() == null || !r.getFullName().equalsIgnoreCase(currentOwner.getOwnerName())) {
+                    r.setRelation("Chủ hộ cũ");
+                }
+            }
+            if (!residents.existsByApartmentIdAndFullNameIgnoreCase(a.getId(), currentOwner.getOwnerName())) {
+                saveResidentWithHistory(a, currentOwner.getOwnerName(), null, currentOwner.getFromDate());
             }
         }
     }

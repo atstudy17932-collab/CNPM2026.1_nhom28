@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
 /** NGƯỜI 2. Căn hộ và chủ hộ (UC-04). Kế toán chỉ xem; Trưởng BQT thêm/sửa. */
@@ -24,7 +25,10 @@ public class ApartmentService {
 
     @Transactional(readOnly = true)
     public List<ApartmentRow> search(String keyword) {
-        return apartments.search(keyword == null ? "" : keyword.trim());
+        return apartments.search(keyword == null ? "" : keyword.trim()).stream()
+                .sorted(Comparator.comparingInt((ApartmentRow r) -> extractNumber(r.code()))
+                        .thenComparing(ApartmentRow::code, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -35,31 +39,55 @@ public class ApartmentService {
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void create(ApartmentForm f) {
-        String code = f.getCode().trim();
+        String code = InputValidator.validateApartmentCode(f.getCode());
         if (apartments.existsByCode(code)) throw new BusinessException("Số căn hộ đã tồn tại.");
-        String ownerName = f.getOwnerName().trim();
+        String ownerName = InputValidator.validateFullName(f.getOwnerName(), "tên chủ hộ");
+        String phone = InputValidator.validatePhone(f.getPhone());
         LocalDate today = LocalDate.now();
         Apartment a = apartments.save(new Apartment(code, f.getFloorNo(), f.getArea()));
-        owners.save(new ApartmentOwner(a, ownerName, f.getPhone(), today));
+        owners.save(new ApartmentOwner(a, ownerName, phone, today));
         syncOwnerAsResident(a, ownerName, today, "Chủ hộ ban đầu");
         audit.log("APARTMENT_CREATE", code);
     }
 
-    /** Đổi chủ hộ: chủ cũ được đóng (toDate), không bị xóa nên vẫn giữ lịch sử; đồng bộ sang bảng nhân khẩu. */
+    /**
+     * Đổi chủ hộ:
+     * - Chủ cũ được đóng (toDate), không bị xóa nên vẫn giữ lịch sử.
+     * - Chuyển chủ hộ cũ thành "Chủ hộ cũ" và đánh dấu các nhân khẩu cùng căn hộ thuộc chủ cũ "(chủ cũ)"
+     *   để toàn bộ nhóm chủ cũ tự động xuống cuối danh sách nhân khẩu.
+     * - Đồng bộ chủ hộ mới vào bảng nhân khẩu & lịch sử cư trú.
+     */
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void changeOwner(Long apartmentId, String newOwner, String phone) {
-        if (newOwner == null || newOwner.isBlank()) throw new BusinessException("Nhập tên chủ hộ mới.");
+        String validNewOwner = InputValidator.validateFullName(newOwner, "tên chủ hộ mới");
+        String validPhone = InputValidator.validatePhone(phone);
         Apartment a = get(apartmentId);
-        String trimmedNewOwner = newOwner.trim();
         LocalDate today = LocalDate.now();
+
         owners.findByApartmentIdAndToDateIsNull(apartmentId).forEach(o -> o.setToDate(today));
-        owners.save(new ApartmentOwner(a, trimmedNewOwner, phone, today));
-        // Cập nhật quan hệ của chủ hộ cũ trong danh sách nhân khẩu (giữ nguyên hồ sơ lịch sử)
-        residents.findByApartmentIdAndRelation(apartmentId, "Chủ hộ")
-                .forEach(r -> r.setRelation("Chủ hộ cũ"));
-        syncOwnerAsResident(a, trimmedNewOwner, today, "Chuyển đổi chủ hộ");
-        audit.log("OWNER_CHANGE", a.getCode() + " -> " + trimmedNewOwner);
+        owners.save(new ApartmentOwner(a, validNewOwner, validPhone, today));
+
+        for (Resident r : residents.findByApartmentId(apartmentId)) {
+            if (r.getFullName() != null && r.getFullName().equalsIgnoreCase(validNewOwner)) {
+                r.setRelation("Chủ hộ");
+                continue;
+            }
+            String rel = r.getRelation() == null ? "" : r.getRelation().trim();
+            if (ResidentService.isOldHouseholdRelation(rel)) {
+                continue;
+            }
+            if (rel.equalsIgnoreCase("Chủ hộ")) {
+                r.setRelation("Chủ hộ cũ");
+            } else if (rel.isEmpty()) {
+                r.setRelation("Nhân khẩu (chủ cũ)");
+            } else {
+                r.setRelation(rel + " (chủ cũ)");
+            }
+        }
+
+        syncOwnerAsResident(a, validNewOwner, today, "Chuyển đổi chủ hộ");
+        audit.log("OWNER_CHANGE", a.getCode() + " -> " + validNewOwner);
     }
 
     @Transactional(readOnly = true)
@@ -84,5 +112,16 @@ public class ApartmentService {
         h.setFromDate(fromDate);
         h.setNote(note);
         histories.save(h);
+    }
+
+    static int extractNumber(String code) {
+        if (code == null) return Integer.MAX_VALUE;
+        String digits = code.replaceAll("\\D+", "");
+        if (digits.isEmpty()) return Integer.MAX_VALUE;
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            return Integer.MAX_VALUE;
+        }
     }
 }
