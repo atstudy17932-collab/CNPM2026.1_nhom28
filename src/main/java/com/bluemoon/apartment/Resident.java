@@ -17,8 +17,12 @@ public class Resident {
     private String fullName;
     @Column(unique = true, length = 20)
     private String idNumber;
+    @Column(length = 20)
+    private String phone;
     @Column(length = 50)
     private String relation;
     @Enumerated(EnumType.STRING) @Column(nullable = false)
     private ResidenceStatus status = ResidenceStatus.PERMANENT;
+    @Column(length = 255)
+    private String avatarUrl;
 }

@@ -21,6 +21,8 @@ public class Apartment {
     private BigDecimal area;
     @Column(nullable = false)
     private boolean active = true;
+    @Column(length = 255)
+    private String avatarUrl;
 
     public Apartment(String code, Integer floorNo, BigDecimal area) {
         this.code = code;
