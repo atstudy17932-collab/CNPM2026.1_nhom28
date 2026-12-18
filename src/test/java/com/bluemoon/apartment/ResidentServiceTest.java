@@ -29,6 +29,9 @@ class ResidentServiceTest {
     private ResidenceHistoryRepository histories;
 
     @Mock
+    private ApartmentOwnerRepository owners;
+
+    @Mock
     private ApartmentService apartments;
 
     @Mock
@@ -204,6 +207,37 @@ class ResidentServiceTest {
         when(residents.existsByIdNumberAndIdNot("001200123456", 10L)).thenReturn(true);
 
         assertThrows(BusinessException.class, () -> service.update(10L, form, null));
+    }
+
+    @Test
+    void update_currentHead_syncsOwnerInfoAndApartmentAvatar() {
+        Apartment a502 = new Apartment("502", 5, new BigDecimal("68.00"));
+        a502.setId(2L);
+        ApartmentOwner owner = new ApartmentOwner(a502, "Chủ Cũ", "0900000000", "001090000002", LocalDate.of(2023, 6, 1));
+        Resident existing = new Resident();
+        existing.setApartment(a502);
+        existing.setFullName("Chủ Cũ");
+        existing.setRelation("Chủ hộ");
+
+        ResidentUpdateForm form = new ResidentUpdateForm();
+        form.setApartmentId(2L);
+        form.setFullName("Nguyễn Thị Lan");
+        form.setPhone("0912345678");
+        form.setIdNumber("001200123456");
+        form.setRelation("Chủ hộ");
+
+        when(residents.findById(10L)).thenReturn(Optional.of(existing));
+        when(residents.existsByIdNumberAndIdNot("001200123456", 10L)).thenReturn(false);
+        when(apartments.get(2L)).thenReturn(a502);
+        when(owners.findByApartmentIdAndToDateIsNull(2L)).thenReturn(List.of(owner));
+
+        service.update(10L, form, "/apartments/avatars/head.png");
+
+        assertEquals("Nguyễn Thị Lan", owner.getOwnerName());
+        assertEquals("0912345678", owner.getPhone());
+        assertEquals("001200123456", owner.getIdNumber());
+        assertEquals("/apartments/avatars/head.png", a502.getAvatarUrl());
+        assertEquals("/apartments/avatars/head.png", existing.getAvatarUrl());
     }
 
     private Resident makeResident(Apartment apt, String name, String relation) {

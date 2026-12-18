@@ -49,22 +49,28 @@ class ApartmentServiceTest {
         form.setArea(new BigDecimal("80.50"));
         form.setOwnerName(" Nguyễn Văn An ");
         form.setPhone("0901234567");
+        form.setIdNumber("001090000010");
 
         when(apartments.existsByCode("P101")).thenReturn(false);
+        when(residents.existsByIdNumber("001090000010")).thenReturn(false);
         when(apartments.save(any(Apartment.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.create(form);
+        service.create(form, "/apartments/avatars/apt.png");
 
         ArgumentCaptor<Apartment> aptCap = ArgumentCaptor.forClass(Apartment.class);
         verify(apartments).save(aptCap.capture());
         assertEquals("P101", aptCap.getValue().getCode());
         assertEquals(1, aptCap.getValue().getFloorNo());
         assertEquals(new BigDecimal("80.50"), aptCap.getValue().getArea());
+        assertEquals("/apartments/avatars/apt.png", aptCap.getValue().getAvatarUrl());
 
         verify(owners).save(any(ApartmentOwner.class));
         ArgumentCaptor<Resident> resCap = ArgumentCaptor.forClass(Resident.class);
         verify(residents).save(resCap.capture());
         assertEquals("Nguyễn Văn An", resCap.getValue().getFullName());
+        assertEquals("0901234567", resCap.getValue().getPhone());
+        assertEquals("001090000010", resCap.getValue().getIdNumber());
+        assertNull(resCap.getValue().getAvatarUrl()); // Ảnh căn hộ KHÔNG đồng bộ ngược sang nhân khẩu
         assertEquals("Chủ hộ", resCap.getValue().getRelation());
         verify(histories).save(any(ResidenceHistory.class));
         verify(audit).log("APARTMENT_CREATE", "P101");
