@@ -90,10 +90,18 @@ public class ApartmentSeeder implements CommandLineRunner {
                 a.setResidentCount(residents.findByApartmentId(a.getId()).size());
             }
         }
+        // Cấp mã cư dân duy nhất (6 ký tự [a-zA-Z0-9]) cho các nhân khẩu cũ chưa có mã
+        for (Resident r : residents.findAll()) {
+            if (r.getResidentCode() == null || r.getResidentCode().isBlank()) {
+                r.setResidentCode(ResidentCodeGenerator.generateUnique(residents));
+                residents.save(r);
+            }
+        }
     }
 
     private void saveResidentWithHistory(Apartment a, String fullName, String phone, String idNumber, LocalDate fromDate) {
         Resident r = new Resident();
+        r.setResidentCode(ResidentCodeGenerator.generateUnique(residents));
         r.setApartment(a);
         r.setFullName(fullName);
         r.setPhone(phone);

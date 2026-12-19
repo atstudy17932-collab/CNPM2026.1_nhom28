@@ -11,10 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Collator;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 
 /** NGƯỜI 2. Nhân khẩu, tạm trú, tạm vắng (UC-05, UC-06). */
 @Service
@@ -57,6 +59,16 @@ public class ResidentService {
         return residents.findById(id).orElseThrow(() -> new BusinessException("Không tìm thấy nhân khẩu."));
     }
 
+    /** Tra cứu cư dân theo mã cư dân (chính xác) hoặc họ tên (không phân biệt hoa thường). */
+    @Transactional(readOnly = true)
+    public Optional<Resident> lookup(String key) {
+        if (key == null || key.isBlank()) return Optional.empty();
+        String trimmed = key.trim();
+        Optional<Resident> byCode = residents.findByResidentCode(trimmed);
+        if (byCode.isPresent()) return byCode;
+        return residents.findFirstByFullNameIgnoreCase(trimmed);
+    }
+
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void create(ResidentForm f) {
@@ -72,7 +84,12 @@ public class ResidentService {
         String relation = InputValidator.validateRelation(f.getRelation());
         if (idn != null && residents.existsByIdNumber(idn)) throw new BusinessException("Số CCCD đã tồn tại.");
         Apartment apt = apartments.get(f.getApartmentId());
+        if (isCurrentHeadRelation(relation) && apt.getId() != null
+                && !owners.findByApartmentIdAndToDateIsNull(apt.getId()).isEmpty()) {
+            throw new BusinessException("Căn hộ " + apt.getCode() + " đã có chủ hộ hiện tại. Vui lòng dùng chức năng Đổi chủ hộ ở trang Căn hộ.");
+        }
         Resident r = new Resident();
+        r.setResidentCode(ResidentCodeGenerator.generateUnique(residents));
         r.setApartment(apt);
         r.setFullName(fullName);
         r.setIdNumber(idn);
@@ -82,23 +99,34 @@ public class ResidentService {
         r.setAvatarUrl(avatarUrl);
         residents.save(r);
         apt.incrementResidentCount();
-        addHistory(r, f.getStatus(), f.getFromDate(), null, "");
+        String initNote = "Thêm mới nhân khẩu tại căn hộ " + apt.getCode()
+                + (relation != null && !relation.isBlank() ? " (" + relation + ")" : "");
+        addHistory(r, f.getStatus(), f.getFromDate(), null, initNote);
         if (isCurrentHeadRelation(relation)) {
-            syncResidentToApartment(apt, fullName, phone, idn, avatarUrl);
+            owners.save(new ApartmentOwner(apt, fullName, phone, idn, f.getFromDate() != null ? f.getFromDate() : LocalDate.now()));
+            if (avatarUrl != null && !avatarUrl.isBlank()) {
+                apt.setAvatarUrl(avatarUrl);
+            }
         }
         audit.log("RESIDENT_CREATE", r.getFullName());
     }
 
     /**
-     * Cập nhật thông tin nhân khẩu.
-     * Nếu nhân khẩu là chủ hộ hiện tại -> tự động đồng bộ 2 chiều lên ApartmentOwner (tên, SĐT, CCCD)
-     * và nếu có ảnh đại diện mới -> dùng luôn làm ảnh đại diện cho Apartment.
+     * Cập nhật thông tin nhân khẩu & ghi chi tiết lịch sử thay đổi.
+     * - Chỉ đồng bộ tên/SĐT/CCCD/ảnh sang chủ hộ căn hộ khi nhân khẩu VẪN LÀ "Chủ hộ" của CÙNG căn hộ.
+     * - Nếu đổi quan hệ thành "Chủ hộ" ở căn hộ đã có chủ hộ hiện tại -> từ chối để tránh ghi đè chủ hộ.
+     * - Nếu chủ hộ cũ rời căn hộ hoặc đổi sang quan hệ khác -> đóng bản ghi chủ hộ ở căn hộ cũ, không đụng tới chủ hộ căn hộ mới.
      */
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void update(Long id, ResidentUpdateForm f, String avatarUrl) {
         Resident r = get(id);
-        boolean wasCurrentHead = isCurrentHeadRelation(r.getRelation());
+        Apartment oldApt = r.getApartment();
+        String oldName = r.getFullName();
+        String oldPhone = r.getPhone();
+        String oldIdn = r.getIdNumber();
+        String oldRelation = r.getRelation();
+
         String fullName = InputValidator.validateFullName(f.getFullName(), "họ tên nhân khẩu");
         String phone = InputValidator.validatePhone(f.getPhone());
         String idn = InputValidator.validateIdNumber(f.getIdNumber());
@@ -106,25 +134,84 @@ public class ResidentService {
         if (idn != null && residents.existsByIdNumberAndIdNot(idn, id)) {
             throw new BusinessException("Số CCCD đã tồn tại ở nhân khẩu khác.");
         }
-        Apartment oldApt = r.getApartment();
-        Apartment apt = apartments.get(f.getApartmentId());
-        if (oldApt != null && apt != null && !Objects.equals(oldApt.getId(), apt.getId())) {
+
+        Apartment apt;
+        if (f.getApartmentCode() != null && !f.getApartmentCode().isBlank()) {
+            apt = apartments.getByCode(f.getApartmentCode());
+        } else if (f.getApartmentId() != null) {
+            apt = apartments.get(f.getApartmentId());
+        } else {
+            throw new BusinessException("Vui lòng nhập số căn hộ.");
+        }
+
+        boolean wasHead = isCurrentHeadRelation(oldRelation);
+        boolean nowHead = isCurrentHeadRelation(relation);
+        boolean movedApt = oldApt != null && apt != null && !Objects.equals(oldApt.getId(), apt.getId());
+
+        if (nowHead && (!wasHead || movedApt)) {
+            if (apt.getId() != null && !owners.findByApartmentIdAndToDateIsNull(apt.getId()).isEmpty()) {
+                throw new BusinessException("Căn hộ " + apt.getCode() + " đã có chủ hộ hiện tại. Vui lòng dùng chức năng Đổi chủ hộ ở trang Căn hộ.");
+            }
+        }
+
+        if (movedApt) {
             oldApt.decrementResidentCount();
             apt.incrementResidentCount();
         }
+
         r.setApartment(apt);
         r.setFullName(fullName);
         r.setPhone(phone);
         r.setIdNumber(idn);
         r.setRelation(relation);
-        if (avatarUrl != null && !avatarUrl.isBlank()) {
+        boolean avatarChanged = avatarUrl != null && !avatarUrl.isBlank();
+        if (avatarChanged) {
             r.setAvatarUrl(avatarUrl);
         }
         residents.save(r);
 
-        if (wasCurrentHead || isCurrentHeadRelation(relation)) {
-            syncResidentToApartment(apt, fullName, phone, idn, avatarUrl);
+        LocalDate today = LocalDate.now();
+        if (wasHead && (!nowHead || movedApt) && oldApt != null && oldApt.getId() != null) {
+            owners.findByApartmentIdAndToDateIsNull(oldApt.getId()).forEach(o -> {
+                if (o.getOwnerName() != null && o.getOwnerName().equalsIgnoreCase(oldName)) {
+                    o.setToDate(today);
+                }
+            });
         }
+        if (wasHead && nowHead && !movedApt) {
+            syncResidentToApartment(apt, fullName, phone, idn, avatarUrl);
+        } else if (nowHead && (!wasHead || movedApt)) {
+            owners.save(new ApartmentOwner(apt, fullName, phone, idn, today));
+            if (avatarChanged) {
+                apt.setAvatarUrl(avatarUrl);
+            }
+        }
+
+        List<String> changes = new ArrayList<>();
+        if (!Objects.equals(oldName, fullName)) {
+            changes.add("Đổi họ tên: \"" + safeStr(oldName) + "\" → \"" + fullName + "\"");
+        }
+        if (movedApt) {
+            changes.add("Chuyển căn hộ: " + oldApt.getCode() + " → " + apt.getCode());
+        }
+        if (!Objects.equals(normalizeEmpty(oldRelation), normalizeEmpty(relation))) {
+            changes.add("Đổi quan hệ: \"" + safeStr(oldRelation) + "\" → \"" + safeStr(relation) + "\"");
+        }
+        if (!Objects.equals(normalizeEmpty(oldPhone), normalizeEmpty(phone))) {
+            changes.add("Đổi SĐT: \"" + safeStr(oldPhone) + "\" → \"" + safeStr(phone) + "\"");
+        }
+        if (!Objects.equals(normalizeEmpty(oldIdn), normalizeEmpty(idn))) {
+            changes.add("Đổi CCCD: \"" + safeStr(oldIdn) + "\" → \"" + safeStr(idn) + "\"");
+        }
+        if (avatarChanged) {
+            changes.add("Cập nhật ảnh đại diện");
+        }
+        if (!changes.isEmpty()) {
+            String note = "Cập nhật thông tin: " + String.join("; ", changes);
+            if (note.length() > 500) note = note.substring(0, 497) + "...";
+            addHistory(r, r.getStatus() != null ? r.getStatus() : ResidenceStatus.PERMANENT, today, today, note);
+        }
+
         audit.log("RESIDENT_UPDATE", r.getFullName());
     }
 
@@ -212,5 +299,13 @@ public class ResidentService {
         if (lower.startsWith("con")) return 7;
         if (lower.startsWith("cháu")) return 8;
         return 99;
+    }
+
+    private static String normalizeEmpty(String s) {
+        return (s == null || s.isBlank()) ? "" : s.trim();
+    }
+
+    private static String safeStr(String s) {
+        return (s == null || s.isBlank()) ? "(trống)" : s.trim();
     }
 }

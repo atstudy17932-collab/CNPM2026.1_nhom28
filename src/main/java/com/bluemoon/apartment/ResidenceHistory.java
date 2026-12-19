@@ -20,6 +20,6 @@ public class ResidenceHistory {
     @Column(nullable = false)
     private LocalDate fromDate;
     private LocalDate toDate;
-    @Column(length = 200)
+    @Column(length = 500)
     private String note;
 }

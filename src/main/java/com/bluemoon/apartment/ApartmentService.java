@@ -36,6 +36,13 @@ public class ApartmentService {
         return apartments.findById(id).orElseThrow(() -> new BusinessException("Không tìm thấy căn hộ."));
     }
 
+    @Transactional(readOnly = true)
+    public Apartment getByCode(String code) {
+        String validCode = InputValidator.validateApartmentCode(code);
+        return apartments.findByCodeIgnoreCase(validCode)
+                .orElseThrow(() -> new BusinessException("Không tìm thấy căn hộ số " + validCode + "."));
+    }
+
     @PreAuthorize("hasRole('CHAIR')")
     @Transactional
     public void create(ApartmentForm f) {
@@ -121,6 +128,13 @@ public class ApartmentService {
             } else {
                 r.setRelation(rel + " (chủ cũ)");
             }
+            ResidenceHistory hist = new ResidenceHistory();
+            hist.setResident(r);
+            hist.setStatus(r.getStatus() != null ? r.getStatus() : ResidenceStatus.PERMANENT);
+            hist.setFromDate(today);
+            hist.setToDate(today);
+            hist.setNote("Đổi chủ hộ căn hộ " + a.getCode() + ": quan hệ đổi thành \"" + r.getRelation() + "\"");
+            histories.save(hist);
         }
 
         if (matchedExisting == null) {
@@ -142,6 +156,7 @@ public class ApartmentService {
             return;
         }
         Resident r = new Resident();
+        r.setResidentCode(ResidentCodeGenerator.generateUnique(residents));
         r.setApartment(a);
         r.setFullName(ownerName);
         r.setPhone(phone);
