@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:fragment="head(title)">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title} + ' – BlueMoon'">BlueMoon</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<nav th:fragment="nav" class="nav">
+  <b>BlueMoon</b>
+  <a th:href="@{/}">Tổng quan</a>
+  <a th:href="@{/apartments}">Căn hộ</a>
+  <a th:href="@{/residents}">Nhân khẩu</a>
+  <a th:href="@{/fees}">Khoản thu</a>
+  <a th:href="@{/payments}">Thu tiền</a>
+  <a th:href="@{/funds}">Quỹ đóng góp</a>
+  <a th:href="@{/reports}">Báo cáo</a>
+  <a sec:authorize="hasRole('CHAIR')" th:href="@{/accounts}">Tài khoản</a>
+  <a sec:authorize="hasRole('CHAIR')" th:href="@{/audit}">Nhật ký</a>
+  <a th:href="@{/account/password}">Đổi mật khẩu</a>
+  <span class="right" sec:authentication="name"></span>
+  <form th:action="@{/logout}" method="post"><button class="s">Đăng xuất</button></form>
+</nav>
+<div th:fragment="flash">
+  <p class="ok" th:if="${msg}" th:text="${msg}"></p>
+  <p class="err" th:if="${error}" th:text="${error}"></p>
+</div>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Tài khoản')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div class="card">
+    <h3>Tạo tài khoản</h3>
+    <form th:action="@{/accounts}" method="post">
+      <div class="row">
+        <label>Tên đăng nhập<input name="username" required></label>
+        <label>Họ tên<input name="fullName" required></label>
+        <label>Vai trò<select name="role"><option th:each="r : ${roles}" th:value="${r}" th:text="${r.label}"></option></select></label>
+        <label>Mật khẩu ban đầu<input type="password" name="password" required></label>
+        <button>Tạo tài khoản</button>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Danh sách tài khoản</h3>
+    <table>
+      <tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr>
+      <tr th:each="a : ${accounts}">
+        <td th:text="${a.username}"></td><td th:text="${a.fullName}"></td><td th:text="${a.role.label}"></td>
+        <td th:text="${a.status == T(com.bluemoon.account.AccountStatus).ACTIVE ? 'Hoạt động' : 'Đã khóa'}"></td>
+        <td>
+          <form th:if="${a.status == T(com.bluemoon.account.AccountStatus).ACTIVE}" th:action="@{/accounts/{id}/lock(id=${a.id})}" method="post"><button class="s">Khóa</button></form>
+          <form th:unless="${a.status == T(com.bluemoon.account.AccountStatus).ACTIVE}" th:action="@{/accounts/{id}/unlock(id=${a.id})}" method="post"><button class="s">Mở khóa</button></form>
+        </td>
+      </tr>
+    </table>
+  </div>
+</main>
+</body>
+</html>
