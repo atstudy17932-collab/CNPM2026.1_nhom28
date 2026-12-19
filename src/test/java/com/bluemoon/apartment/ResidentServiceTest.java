@@ -43,6 +43,7 @@ class ResidentServiceTest {
     @Test
     void create_success_savesResidentHistoryAndAudit() {
         Apartment apt = new Apartment("501", 5, new BigDecimal("80.00"));
+        apt.setResidentCount(1);
         ResidentForm form = new ResidentForm();
         form.setApartmentId(1L);
         form.setFullName(" Trần Thị Bình ");
@@ -56,6 +57,7 @@ class ResidentServiceTest {
 
         service.create(form);
 
+        assertEquals(2, apt.getSafeResidentCount());
         verify(residents).save(any(Resident.class));
         verify(histories).save(any(ResidenceHistory.class));
         verify(audit).log("RESIDENT_CREATE", "Trần Thị Bình");
@@ -238,6 +240,47 @@ class ResidentServiceTest {
         assertEquals("001200123456", owner.getIdNumber());
         assertEquals("/apartments/avatars/head.png", a502.getAvatarUrl());
         assertEquals("/apartments/avatars/head.png", existing.getAvatarUrl());
+    }
+
+    @Test
+    void delete_decrementsApartmentResidentCount() {
+        Apartment apt = new Apartment("501", 5, new BigDecimal("55.00"));
+        apt.setId(1L);
+        apt.setResidentCount(3);
+        Resident r = makeResident(apt, "Nguyễn Văn C", "Con");
+
+        when(residents.findById(20L)).thenReturn(Optional.of(r));
+
+        service.delete(20L);
+
+        assertEquals(2, apt.getSafeResidentCount());
+        verify(histories).deleteByResidentId(20L);
+        verify(residents).delete(r);
+        verify(audit).log("RESIDENT_DELETE", "Nguyễn Văn C");
+    }
+
+    @Test
+    void update_movingToAnotherApartment_updatesBothResidentCounts() {
+        Apartment a501 = new Apartment("501", 5, new BigDecimal("55.00"));
+        a501.setId(1L);
+        a501.setResidentCount(3);
+        Apartment a502 = new Apartment("502", 5, new BigDecimal("68.00"));
+        a502.setId(2L);
+        a502.setResidentCount(1);
+
+        Resident existing = makeResident(a501, "Nguyễn Văn C", "Con");
+        ResidentUpdateForm form = new ResidentUpdateForm();
+        form.setApartmentId(2L);
+        form.setFullName("Nguyễn Văn C");
+        form.setRelation("Con");
+
+        when(residents.findById(20L)).thenReturn(Optional.of(existing));
+        when(apartments.get(2L)).thenReturn(a502);
+
+        service.update(20L, form, null);
+
+        assertEquals(2, a501.getSafeResidentCount());
+        assertEquals(2, a502.getSafeResidentCount());
     }
 
     private Resident makeResident(Apartment apt, String name, String relation) {

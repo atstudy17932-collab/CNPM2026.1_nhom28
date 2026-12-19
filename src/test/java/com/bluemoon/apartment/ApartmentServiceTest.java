@@ -63,6 +63,7 @@ class ApartmentServiceTest {
         assertEquals(1, aptCap.getValue().getFloorNo());
         assertEquals(new BigDecimal("80.50"), aptCap.getValue().getArea());
         assertEquals("/apartments/avatars/apt.png", aptCap.getValue().getAvatarUrl());
+        assertEquals(1, aptCap.getValue().getSafeResidentCount());
 
         verify(owners).save(any(ApartmentOwner.class));
         ArgumentCaptor<Resident> resCap = ArgumentCaptor.forClass(Resident.class);
@@ -95,6 +96,7 @@ class ApartmentServiceTest {
     @Test
     void changeOwner_marksOldOwnerAndOldFamilyMembersAsOldHousehold() {
         Apartment apt = new Apartment("501", 5, new BigDecimal("55.00"));
+        apt.setResidentCount(3);
         ApartmentOwner oldOwner = new ApartmentOwner(apt, "Phạm Văn Hiếu", "0900000001", LocalDate.of(2024, 1, 1));
         Resident oldHead = new Resident();
         oldHead.setApartment(apt);
@@ -115,6 +117,7 @@ class ApartmentServiceTest {
         assertEquals(LocalDate.now(), oldOwner.getToDate());
         assertEquals("Chủ hộ cũ", oldHead.getRelation());
         assertEquals("Con (chủ cũ)", oldChild.getRelation());
+        assertEquals(3, apt.getSafeResidentCount()); // Đổi chủ hộ KHÔNG làm thay đổi số nhân khẩu
         verify(owners).save(any(ApartmentOwner.class));
         verify(residents).save(any(Resident.class));
         verify(histories).save(any(ResidenceHistory.class));
