@@ -11,7 +11,9 @@
 <div th:replace="~{fragments/layout :: nav}"></div>
 <main>
   <div class="card">
-    <h3>Lịch sử cư trú – <span th:text="${resident.fullName}"></span></h3>
+    <h3>Lịch sử cư trú – <span th:text="${resident.fullName}"></span>
+      <small th:if="${resident.residentCode != null}" style="font-family:monospace;color:#475569;" th:text="'[' + ${resident.residentCode} + ']'"></small>
+    </h3>
     <table class="data-table">
       <thead>
         <tr>

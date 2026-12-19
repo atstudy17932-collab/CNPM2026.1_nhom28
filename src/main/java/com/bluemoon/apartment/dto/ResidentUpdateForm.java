@@ -1,7 +1,6 @@
 package com.bluemoon.apartment.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -9,8 +8,11 @@ import lombok.Setter;
 
 @Getter @Setter
 public class ResidentUpdateForm {
-    @NotNull(message = "Chọn căn hộ.")
     private Long apartmentId;
+
+    @Size(max = 20, message = "Số căn hộ tối đa 20 ký tự.")
+    @Pattern(regexp = "^(|[A-Za-z0-9-]+)$", message = "Số căn hộ chỉ được chứa chữ cái, chữ số hoặc dấu '-'.")
+    private String apartmentCode;
 
     @NotBlank(message = "Nhập họ tên nhân khẩu.")
     @Size(max = 100, message = "Họ tên tối đa 100 ký tự.")

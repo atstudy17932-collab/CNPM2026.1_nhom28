@@ -7,6 +7,8 @@
   .data-table th, .data-table td { word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
   .avatar-thumb { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid #cbd5e1; display: block; }
   .avatar-placeholder { width: 38px; height: 38px; border-radius: 50%; background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; border: 1px solid #bae6fd; }
+  .code-badge { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; background: #f1f5f9; color: #0f172a; padding: 2px 6px; border-radius: 4px; border: 1px solid #cbd5e1; user-select: all; cursor: pointer; display: inline-block; }
+  .lookup-ok { display: none; background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 6px 10px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
   .old-owner-row { background: #f8fafc; color: #64748b; }
   .status-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
   .status-form .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #475569; }
@@ -22,22 +24,23 @@
   <div class="card">
     <h3>Danh sách nhân khẩu</h3>
     <form method="get" th:action="@{/residents}" class="row">
-      <label>Tìm theo tên, CCCD hoặc căn hộ<input name="q" th:value="${q}"></label><button>Tìm</button>
+      <label>Tìm theo mã cư dân, tên, CCCD hoặc căn hộ<input name="q" th:value="${q}"></label><button>Tìm</button>
       <a th:href="@{/residents/export.csv(q=${q})}">Xuất CSV</a>
       <a th:href="@{/residents/export.xlsx(q=${q})}">Xuất Excel (.xlsx)</a>
     </form>
     <table class="data-table">
       <thead>
         <tr>
-          <th style="width:6%">Ảnh</th>
-          <th style="width:14%">Họ tên</th>
+          <th style="width:5%">Ảnh</th>
+          <th style="width:7%">Mã CD</th>
+          <th style="width:13%">Họ tên</th>
           <th style="width:6%">Căn hộ</th>
-          <th style="width:10%">Quan hệ</th>
-          <th style="width:10%">SĐT</th>
-          <th style="width:12%">CCCD</th>
-          <th style="width:9%">Cư trú</th>
+          <th style="width:9%">Quan hệ</th>
+          <th style="width:9%">SĐT</th>
+          <th style="width:11%">CCCD</th>
+          <th style="width:8%">Cư trú</th>
           <th style="width:6%">Lịch sử</th>
-          <th style="width:27%" sec:authorize="hasRole('CHAIR')">Cập nhật trạng thái cư trú</th>
+          <th style="width:26%" sec:authorize="hasRole('CHAIR')">Cập nhật trạng thái cư trú</th>
         </tr>
       </thead>
       <tbody>
@@ -47,6 +50,7 @@
             <img th:if="${r.avatarUrl != null}" th:src="@{${r.avatarUrl}}" alt="Ảnh nhân khẩu" class="avatar-thumb">
             <div th:if="${r.avatarUrl == null}" class="avatar-placeholder" th:text="${#strings.substring(r.fullName, 0, 1)}"></div>
           </td>
+          <td><span class="code-badge" title="Bôi đen hoặc click để copy mã cư dân" th:text="${r.residentCode}"></span></td>
           <td th:text="${r.fullName}"></td>
           <td th:text="${r.apartment.code}"></td>
           <td th:text="${r.relation}"></td>
@@ -100,21 +104,14 @@
 
   <div class="card" sec:authorize="hasRole('CHAIR')">
     <h3>Cập nhật thông tin nhân khẩu</h3>
+    <div id="lookupOkBox" class="lookup-ok"></div>
     <form id="updateResForm" method="post" th:action="@{/residents/0/update}" enctype="multipart/form-data" novalidate>
+      <input type="hidden" id="editResidentId" value="">
       <div class="row">
-        <label>Chọn nhân khẩu
-          <select id="editResidentSelect" name="residentId">
-            <option th:each="r : ${allResidents}"
-                    th:value="${r.id}"
-                    th:text="${r.apartment.code + ' – ' + r.fullName + (r.relation != null and !r.relation.isEmpty() ? ' (' + r.relation + ')' : '')}"
-                    th:data-apt="${r.apartment.id}"
-                    th:data-name="${r.fullName}"
-                    th:data-phone="${r.phone != null ? r.phone : ''}"
-                    th:data-idn="${r.idNumber != null ? r.idNumber : ''}"
-                    th:data-rel="${r.relation != null ? r.relation : ''}"></option>
-          </select>
+        <label>Mã cư dân / Họ tên (nhấn Enter để tải)
+          <input type="text" id="editResidentLookup" placeholder="Nhập hoặc dán mã 6 ký tự rồi Enter" autocomplete="off">
         </label>
-        <label>Căn hộ<select id="editApt" name="apartmentId"><option th:each="a : ${apartments}" th:value="${a.id}" th:text="${a.code + ' – ' + a.ownerName}"></option></select></label>
+        <label>Căn hộ (số phòng)<input type="text" id="editAptCode" name="apartmentCode" maxlength="20" placeholder="VD: 501" required></label>
         <label>Họ tên<input id="editName" name="fullName" maxlength="100" required></label>
         <label>Số điện thoại<input id="editPhone" name="phone" maxlength="10" placeholder="10 số, bắt đầu bằng 0"></label>
         <label>CCCD (12 số)<input id="editIdn" name="idNumber" maxlength="12" placeholder="12 chữ số (mã tỉnh 001-096)"></label>
@@ -199,28 +196,67 @@
     });
   }
 
-  const sel = document.getElementById('editResidentSelect');
+  const lookupInput = document.getElementById('editResidentLookup');
+  const hiddenId = document.getElementById('editResidentId');
+  const lookupOkBox = document.getElementById('lookupOkBox');
   const updateForm = document.getElementById('updateResForm');
-  function fillEditForm() {
-    if (!sel || !sel.options.length) return;
-    const opt = sel.options[sel.selectedIndex];
-    document.getElementById('editApt').value = opt.dataset.apt || '';
-    document.getElementById('editName').value = opt.dataset.name || '';
-    document.getElementById('editPhone').value = opt.dataset.phone || '';
-    document.getElementById('editIdn').value = opt.dataset.idn || '';
-    document.getElementById('editRel').value = opt.dataset.rel || '';
+  const APT_CODE_RE = /^[A-Za-z0-9-]+$/;
+
+  async function doLookupResident() {
+    clearErr();
+    if (lookupOkBox) lookupOkBox.style.display = 'none';
+    const key = lookupInput ? lookupInput.value.trim() : '';
+    if (!key) {
+      if (hiddenId) hiddenId.value = '';
+      return showErr('Vui lòng nhập mã cư dân (6 ký tự) hoặc họ tên rồi nhấn Enter.', lookupInput);
+    }
+    try {
+      const resp = await fetch('/residents/lookup?key=' + encodeURIComponent(key), { headers: { 'Accept': 'application/json' } });
+      if (!resp.ok) {
+        if (hiddenId) hiddenId.value = '';
+        return showErr('Không tìm thấy cư dân với mã hoặc họ tên "' + key + '".', lookupInput);
+      }
+      const data = await resp.json();
+      if (hiddenId) hiddenId.value = data.id;
+      document.getElementById('editAptCode').value = data.apartmentCode || '';
+      document.getElementById('editName').value = data.fullName || '';
+      document.getElementById('editPhone').value = data.phone || '';
+      document.getElementById('editIdn').value = data.idNumber || '';
+      document.getElementById('editRel').value = data.relation || '';
+      if (lookupOkBox) {
+        lookupOkBox.textContent = 'Đã tải cư dân [' + data.residentCode + '] – ' + data.fullName + ' (Phòng ' + data.apartmentCode + ')';
+        lookupOkBox.style.display = 'block';
+      }
+    } catch (ex) {
+      showErr('Không thể tra cứu cư dân. Vui lòng thử lại.', lookupInput);
+    }
   }
-  if (sel) {
-    sel.addEventListener('change', fillEditForm);
-    fillEditForm();
+
+  if (lookupInput) {
+    lookupInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        doLookupResident();
+      }
+    });
   }
+
   if (updateForm) {
     updateForm.addEventListener('submit', function(e) {
       clearErr();
-      if (!sel || !sel.value) { e.preventDefault(); return showErr('Vui lòng chọn nhân khẩu cần cập nhật.', sel); }
+      if (!hiddenId || !hiddenId.value) {
+        e.preventDefault();
+        return showErr('Vui lòng nhập mã cư dân hoặc họ tên và nhấn Enter để tải thông tin trước khi lưu.', lookupInput);
+      }
+      const aptCodeInput = document.getElementById('editAptCode');
+      const aptCode = aptCodeInput ? aptCodeInput.value.trim() : '';
+      if (!aptCode || aptCode.length > 20 || !APT_CODE_RE.test(aptCode)) {
+        e.preventDefault();
+        return showErr("Số căn hộ không hợp lệ (chỉ gồm chữ, số hoặc dấu '-').", aptCodeInput);
+      }
       const err = validateResidentForm(updateForm, false);
       if (err) { e.preventDefault(); return showErr(err.msg, err.el); }
-      updateForm.action = updateForm.action.replace(/\/\d+\/update$/, '/' + sel.value + '/update');
+      updateForm.action = updateForm.action.replace(/\/\d+\/update$/, '/' + hiddenId.value + '/update');
     });
   }
 
@@ -228,13 +264,16 @@
   if (deleteForm) {
     deleteForm.addEventListener('submit', function(e) {
       clearErr();
-      if (!sel || !sel.value) { e.preventDefault(); return showErr('Vui lòng chọn nhân khẩu cần xóa.', sel); }
-      const label = sel.options[sel.selectedIndex].textContent;
-      if (!confirm('Bạn có chắc muốn xóa nhân khẩu "' + label + '" khỏi căn hộ?')) {
+      if (!hiddenId || !hiddenId.value) {
+        e.preventDefault();
+        return showErr('Vui lòng nhập mã cư dân và nhấn Enter để tải thông tin cư dân cần xóa.', lookupInput);
+      }
+      const nameVal = document.getElementById('editName').value || lookupInput.value;
+      if (!confirm('Bạn có chắc muốn xóa nhân khẩu "' + nameVal + '" khỏi căn hộ?')) {
         e.preventDefault();
         return;
       }
-      deleteForm.action = deleteForm.action.replace(/\/\d+\/delete$/, '/' + sel.value + '/delete');
+      deleteForm.action = deleteForm.action.replace(/\/\d+\/delete$/, '/' + hiddenId.value + '/delete');
     });
   }
 
