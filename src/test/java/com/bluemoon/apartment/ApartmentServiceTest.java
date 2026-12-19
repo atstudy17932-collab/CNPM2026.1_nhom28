@@ -120,7 +120,7 @@ class ApartmentServiceTest {
         assertEquals(3, apt.getSafeResidentCount()); // Đổi chủ hộ KHÔNG làm thay đổi số nhân khẩu
         verify(owners).save(any(ApartmentOwner.class));
         verify(residents).save(any(Resident.class));
-        verify(histories).save(any(ResidenceHistory.class));
+        verify(histories, times(3)).save(any(ResidenceHistory.class));
         verify(audit).log("OWNER_CHANGE", "501 -> Nguyễn Văn Bình");
     }
 

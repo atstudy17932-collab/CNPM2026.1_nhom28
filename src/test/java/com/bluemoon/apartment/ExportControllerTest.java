@@ -87,6 +87,7 @@ class ExportControllerTest {
         ResidentController controller = new ResidentController(residentService, apartmentService, avatarStorage);
         Apartment apt = new Apartment("P101", 1, new BigDecimal("80.00"));
         Resident r = new Resident();
+        r.setResidentCode("aB3x9K");
         r.setFullName("Trần Thị B");
         r.setApartment(apt);
         r.setRelation("Vợ");
@@ -101,8 +102,8 @@ class ExportControllerTest {
         assertEquals("text/csv; charset=UTF-8", resp.getContentType());
         assertTrue(resp.getHeader("Content-Disposition").contains("nhan_khau.csv"));
         String csv = new String(resp.getContentAsByteArray(), StandardCharsets.UTF_8);
-        assertTrue(csv.contains("\"Họ tên\",\"Căn hộ\",\"Quan hệ\",\"CCCD\",\"Cư trú\""));
-        assertTrue(csv.contains("\"Trần Thị B\",\"P101\",\"Vợ\",\"001234567890\",\"Thường trú\""));
+        assertTrue(csv.contains("\"Mã cư dân\",\"Họ tên\",\"Căn hộ\",\"Quan hệ\",\"CCCD\",\"Cư trú\""));
+        assertTrue(csv.contains("\"aB3x9K\",\"Trần Thị B\",\"P101\",\"Vợ\",\"001234567890\",\"Thường trú\""));
     }
 
     @Test
@@ -110,6 +111,7 @@ class ExportControllerTest {
         ResidentController controller = new ResidentController(residentService, apartmentService, avatarStorage);
         Apartment apt = new Apartment("P101", 1, new BigDecimal("80.00"));
         Resident r = new Resident();
+        r.setResidentCode("Z9k2Lm");
         r.setFullName("Trần Thị B");
         r.setApartment(apt);
         r.setRelation("Vợ");
@@ -128,15 +130,17 @@ class ExportControllerTest {
             Sheet sheet = wb.getSheet("Nhân khẩu");
             assertNotNull(sheet);
             Row header = sheet.getRow(0);
-            assertEquals("Họ tên", header.getCell(0).getStringCellValue());
-            assertEquals("Cư trú", header.getCell(4).getStringCellValue());
+            assertEquals("Mã cư dân", header.getCell(0).getStringCellValue());
+            assertEquals("Họ tên", header.getCell(1).getStringCellValue());
+            assertEquals("Cư trú", header.getCell(5).getStringCellValue());
 
             Row data = sheet.getRow(1);
-            assertEquals("Trần Thị B", data.getCell(0).getStringCellValue());
-            assertEquals("P101", data.getCell(1).getStringCellValue());
-            assertEquals("Vợ", data.getCell(2).getStringCellValue());
-            assertEquals("001234567890", data.getCell(3).getStringCellValue());
-            assertEquals("Tạm trú", data.getCell(4).getStringCellValue());
+            assertEquals("Z9k2Lm", data.getCell(0).getStringCellValue());
+            assertEquals("Trần Thị B", data.getCell(1).getStringCellValue());
+            assertEquals("P101", data.getCell(2).getStringCellValue());
+            assertEquals("Vợ", data.getCell(3).getStringCellValue());
+            assertEquals("001234567890", data.getCell(4).getStringCellValue());
+            assertEquals("Tạm trú", data.getCell(5).getStringCellValue());
         }
     }
 }
