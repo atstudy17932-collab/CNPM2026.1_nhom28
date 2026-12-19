@@ -7,4 +7,5 @@ import java.util.List;
 public interface ResidenceHistoryRepository extends JpaRepository<ResidenceHistory, Long> {
     List<ResidenceHistory> findByResidentIdOrderByFromDateDescIdDesc(Long residentId);
     List<ResidenceHistory> findByResidentIdAndToDateIsNull(Long residentId);
+    void deleteByResidentId(Long residentId);
 }

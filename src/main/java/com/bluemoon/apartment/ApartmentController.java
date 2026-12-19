@@ -85,11 +85,12 @@ public class ApartmentController {
                         a.code(),
                         a.floorNo(),
                         a.area(),
+                        a.residentCount() == null ? 0 : a.residentCount(),
                         a.ownerName() == null ? "" : a.ownerName(),
                         a.phone() == null ? "" : a.phone(),
                         a.idNumber() == null ? "" : a.idNumber()))
                 .toList();
-        CsvWriter.write(resp, "can_ho.csv", List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "SĐT", "CCCD"), rows);
+        CsvWriter.write(resp, "can_ho.csv", List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Nhân khẩu", "Chủ hộ", "SĐT", "CCCD"), rows);
     }
 
     @GetMapping("/export.xlsx")
@@ -99,11 +100,12 @@ public class ApartmentController {
                         a.code(),
                         a.floorNo(),
                         a.area(),
+                        a.residentCount() == null ? 0 : a.residentCount(),
                         a.ownerName() == null ? "" : a.ownerName(),
                         a.phone() == null ? "" : a.phone(),
                         a.idNumber() == null ? "" : a.idNumber()))
                 .toList();
         ExcelWriter.write(resp, "can_ho.xlsx", "Căn hộ",
-                List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Chủ hộ", "SĐT", "CCCD"), rows);
+                List.of("Số căn hộ", "Tầng", "Diện tích (m2)", "Nhân khẩu", "Chủ hộ", "SĐT", "CCCD"), rows);
     }
 }

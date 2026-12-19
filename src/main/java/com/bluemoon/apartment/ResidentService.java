@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /** NGƯỜI 2. Nhân khẩu, tạm trú, tạm vắng (UC-05, UC-06). */
 @Service
@@ -80,6 +81,7 @@ public class ResidentService {
         r.setStatus(f.getStatus());
         r.setAvatarUrl(avatarUrl);
         residents.save(r);
+        apt.incrementResidentCount();
         addHistory(r, f.getStatus(), f.getFromDate(), null, "");
         if (isCurrentHeadRelation(relation)) {
             syncResidentToApartment(apt, fullName, phone, idn, avatarUrl);
@@ -104,7 +106,12 @@ public class ResidentService {
         if (idn != null && residents.existsByIdNumberAndIdNot(idn, id)) {
             throw new BusinessException("Số CCCD đã tồn tại ở nhân khẩu khác.");
         }
+        Apartment oldApt = r.getApartment();
         Apartment apt = apartments.get(f.getApartmentId());
+        if (oldApt != null && apt != null && !Objects.equals(oldApt.getId(), apt.getId())) {
+            oldApt.decrementResidentCount();
+            apt.incrementResidentCount();
+        }
         r.setApartment(apt);
         r.setFullName(fullName);
         r.setPhone(phone);
@@ -119,6 +126,21 @@ public class ResidentService {
             syncResidentToApartment(apt, fullName, phone, idn, avatarUrl);
         }
         audit.log("RESIDENT_UPDATE", r.getFullName());
+    }
+
+    /** Xóa nhân khẩu khỏi căn hộ và tự động giảm số nhân khẩu của căn hộ tương ứng. */
+    @PreAuthorize("hasRole('CHAIR')")
+    @Transactional
+    public void delete(Long id) {
+        Resident r = get(id);
+        Apartment apt = r.getApartment();
+        String name = r.getFullName();
+        histories.deleteByResidentId(id);
+        residents.delete(r);
+        if (apt != null) {
+            apt.decrementResidentCount();
+        }
+        audit.log("RESIDENT_DELETE", name);
     }
 
     /** Đổi trạng thái cư trú (tạm trú, tạm vắng...). Lịch sử cũ được giữ lại. */

@@ -12,7 +12,7 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
 
     List<Apartment> findByActiveTrueOrderByCode();
 
-    @Query("select new com.bluemoon.apartment.dto.ApartmentRow(a.id, a.code, a.floorNo, a.area, o.ownerName, o.phone, o.idNumber, a.avatarUrl) "
+    @Query("select new com.bluemoon.apartment.dto.ApartmentRow(a.id, a.code, a.floorNo, a.area, o.ownerName, o.phone, o.idNumber, a.avatarUrl, coalesce(a.residentCount, 0)) "
             + "from Apartment a left join ApartmentOwner o on o.apartment = a and o.toDate is null "
             + "where lower(a.code) like lower(concat('%', :q, '%')) or lower(o.ownerName) like lower(concat('%', :q, '%')) "
             + "order by a.floorNo, a.code")

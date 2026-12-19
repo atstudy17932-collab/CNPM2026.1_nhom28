@@ -123,6 +123,9 @@
         <button>Lưu thông tin</button>
       </div>
     </form>
+    <form id="deleteResForm" method="post" th:action="@{/residents/0/delete}" style="margin-top:10px;">
+      <button type="submit" style="background:#dc2626;color:#fff;border:none;">Xóa nhân khẩu đã chọn khỏi căn hộ</button>
+    </form>
   </div>
 </main>
 <script>
@@ -218,6 +221,20 @@
       const err = validateResidentForm(updateForm, false);
       if (err) { e.preventDefault(); return showErr(err.msg, err.el); }
       updateForm.action = updateForm.action.replace(/\/\d+\/update$/, '/' + sel.value + '/update');
+    });
+  }
+
+  const deleteForm = document.getElementById('deleteResForm');
+  if (deleteForm) {
+    deleteForm.addEventListener('submit', function(e) {
+      clearErr();
+      if (!sel || !sel.value) { e.preventDefault(); return showErr('Vui lòng chọn nhân khẩu cần xóa.', sel); }
+      const label = sel.options[sel.selectedIndex].textContent;
+      if (!confirm('Bạn có chắc muốn xóa nhân khẩu "' + label + '" khỏi căn hộ?')) {
+        e.preventDefault();
+        return;
+      }
+      deleteForm.action = deleteForm.action.replace(/\/\d+\/delete$/, '/' + sel.value + '/delete');
     });
   }
 

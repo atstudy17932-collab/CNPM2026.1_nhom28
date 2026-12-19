@@ -56,6 +56,7 @@ public class ApartmentService {
         LocalDate today = LocalDate.now();
         Apartment entity = new Apartment(code, f.getFloorNo(), f.getArea());
         entity.setAvatarUrl(avatarUrl); // Ảnh đại diện căn hộ KHÔNG đồng bộ ngược sang nhân khẩu
+        entity.setResidentCount(1); // Khởi tạo 1 nhân khẩu (chủ hộ ban đầu)
         Apartment a = apartments.save(entity);
         owners.save(new ApartmentOwner(a, ownerName, phone, idn, today));
         syncOwnerAsResident(a, ownerName, phone, idn, today, "Chủ hộ ban đầu");

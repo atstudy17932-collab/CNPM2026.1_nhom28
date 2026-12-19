@@ -33,7 +33,9 @@ public class ApartmentSeeder implements CommandLineRunner {
                 for (int n = 1; n <= 3; n++) {
                     String phone = "09123456" + (10 + i);
                     String idn = String.format("001090000%03d", i + 1);
-                    Apartment a = apartments.save(new Apartment(floor + "0" + n, floor, new BigDecimal(areas[n - 1] + (floor % 2) * 5)));
+                    Apartment apt = new Apartment(floor + "0" + n, floor, new BigDecimal(areas[n - 1] + (floor % 2) * 5));
+                    apt.setResidentCount(1);
+                    Apartment a = apartments.save(apt);
                     owners.save(new ApartmentOwner(a, names[i], phone, idn, initialDate));
                     saveResidentWithHistory(a, names[i], phone, idn, initialDate);
                     i++;
@@ -74,6 +76,18 @@ public class ApartmentSeeder implements CommandLineRunner {
             }
             if (matched == null) {
                 saveResidentWithHistory(a, currentOwner.getOwnerName(), currentOwner.getPhone(), currentOwner.getIdNumber(), currentOwner.getFromDate());
+            }
+            // Khởi tạo số nhân khẩu cho DB cũ nếu cột resident_count chưa có giá trị
+            if (a.getResidentCount() == null) {
+                long count = residents.findByApartmentId(a.getId()).stream()
+                        .filter(r -> r.getRelation() == null || !r.getRelation().trim().equalsIgnoreCase("Chủ hộ cũ"))
+                        .count();
+                a.setResidentCount((int) count);
+            }
+        }
+        for (Apartment a : apartments.findAll()) {
+            if (a.getResidentCount() == null) {
+                a.setResidentCount(residents.findByApartmentId(a.getId()).size());
             }
         }
     }

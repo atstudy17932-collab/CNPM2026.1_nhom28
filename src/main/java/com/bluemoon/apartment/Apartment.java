@@ -23,10 +23,24 @@ public class Apartment {
     private boolean active = true;
     @Column(length = 255)
     private String avatarUrl;
+    @Column(name = "resident_count")
+    private Integer residentCount = 0;
 
     public Apartment(String code, Integer floorNo, BigDecimal area) {
         this.code = code;
         this.floorNo = floorNo;
         this.area = area;
+    }
+
+    public int getSafeResidentCount() {
+        return residentCount == null ? 0 : Math.max(0, residentCount);
+    }
+
+    public void incrementResidentCount() {
+        this.residentCount = getSafeResidentCount() + 1;
+    }
+
+    public void decrementResidentCount() {
+        this.residentCount = Math.max(0, getSafeResidentCount() - 1);
     }
 }

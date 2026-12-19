@@ -64,6 +64,13 @@ public class ResidentController {
         return "redirect:/residents";
     }
 
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable Long id, RedirectAttributes ra) {
+        service.delete(id);
+        ra.addFlashAttribute("msg", "Đã xóa nhân khẩu khỏi căn hộ.");
+        return "redirect:/residents";
+    }
+
     @PostMapping("/{id}/status")
     public String changeStatus(@PathVariable Long id, @RequestParam ResidenceStatus status,
                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
