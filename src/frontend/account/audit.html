@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Nhật ký thao tác')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div class="card">
+    <h3>Nhật ký thao tác (200 dòng gần nhất)</h3>
+    <table>
+      <tr><th>Thời gian</th><th>Người dùng</th><th>Hành động</th><th>Nội dung</th></tr>
+      <tr th:each="l : ${logs}"><td th:text="${#temporals.format(l.at,'dd/MM/yyyy HH:mm:ss')}"></td>
+        <td th:text="${l.username}"></td><td th:text="${l.action}"></td><td th:text="${l.detail}"></td></tr>
+    </table>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head th:replace="~{fragments/layout :: head('Đăng nhập')}"></head>
+<body>
+<div class="login card">
+  <h2>BlueMoon – Đăng nhập</h2>
+  <p class="err" th:if="${param.error}">Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đang bị khóa.</p>
+  <p class="ok" th:if="${param.logout}">Bạn đã đăng xuất.</p>
+  <form th:action="@{/login}" method="post">
+    <div class="row"><label>Tên đăng nhập<input name="username" autofocus required></label></div>
+    <div class="row"><label>Mật khẩu<input type="password" name="password" required></label></div>
+    <button>Đăng nhập</button>
+  </form>
+  <p class="mu">Tài khoản mẫu: truongbqt / admin123, ketoan / ketoan123</p>
+</div>
+</body>
+</html>
