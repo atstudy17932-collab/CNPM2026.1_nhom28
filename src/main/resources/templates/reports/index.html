@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Tổng quan & báo cáo')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div class="kpi">
+    <div>Căn hộ<b th:text="${o.apartments}"></b></div>
+    <div>Nhân khẩu<b th:text="${o.residents}"></b></div>
+    <div>Đã thu phí<b th:text="${@fmt.money(o.feeCollected)}"></b></div>
+    <div>Công nợ<b th:text="${@fmt.money(o.debt)}"></b></div>
+    <div>Quỹ đóng góp<b th:text="${@fmt.money(o.fundCollected)}"></b></div>
+  </div>
+  <div class="card">
+    <h3>Thu phí theo tháng <a th:href="@{/reports/fees.csv}" style="font-size:12px">(xuất CSV)</a></h3>
+    <table>
+      <tr><th>Tháng thu</th><th>Loại phí</th><th>Số phiếu</th><th>Tổng thu</th></tr>
+      <tr th:each="r : ${fees}"><td th:text="${r.ym}"></td><td th:text="${r.fee_name}"></td><td th:text="${r.receipts}"></td><td th:text="${@fmt.money(r.total)}"></td></tr>
+      <tr th:if="${#lists.isEmpty(fees)}"><td colspan="4" class="mu">Chưa có phiếu thu nào.</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3>Công nợ theo kỳ</h3>
+    <table>
+      <tr><th>Kỳ</th><th>Phải thu</th><th>Đã thu</th><th>Còn nợ</th></tr>
+      <tr th:each="r : ${receivables}"><td th:text="${r.period}"></td><td th:text="${@fmt.money(r.receivable)}"></td><td th:text="${@fmt.money(r.paid)}"></td><td th:text="${@fmt.money(r.debt)}"></td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3>Đóng góp theo đợt quỹ <a th:href="@{/reports/funds.csv}" style="font-size:12px">(xuất CSV)</a></h3>
+    <table>
+      <tr><th>Đợt quỹ</th><th>Tổng đóng góp</th><th>Số hộ</th><th>Số lượt</th></tr>
+      <tr th:each="r : ${funds}"><td th:text="${r.name}"></td><td th:text="${@fmt.money(r.total)}"></td><td th:text="${r.households}"></td><td th:text="${r.cnt}"></td></tr>
+    </table>
+  </div>
+</main>
+</body>
+</html>
