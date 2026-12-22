@@ -1,4 +1,4 @@
-package backend.account.dto;
+package com.bluemoon.account.dto;
 
 import com.bluemoon.account.Role;
 import jakarta.validation.constraints.NotBlank;

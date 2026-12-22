@@ -1,3 +1,3 @@
-package backend.account;
+package com.bluemoon.account;
 
 public enum AccountStatus { ACTIVE, LOCKED }

@@ -1,4 +1,4 @@
-package backend.account;
+package com.bluemoon.account;
 
 import com.bluemoon.account.dto.ChangePasswordForm;
 import com.bluemoon.account.dto.CreateAccountForm;
