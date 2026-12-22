@@ -35,4 +35,13 @@ public interface FeeAssessmentRepository extends JpaRepository<FeeAssessment, Lo
             + "from FeeAssessment f join f.apartment a where f.amount > f.paidAmount "
             + "group by a.id, a.code order by sum(f.amount - f.paidAmount) desc")
     List<DebtRow> debtByApartment();
+
+    @Query("select new com.bluemoon.fee.dto.DebtRow(a.code, count(distinct f.period), sum(f.amount - f.paidAmount), min(f.period)) "
+            + "from FeeAssessment f join f.apartment a where f.amount > f.paidAmount and f.period = :period "
+            + "group by a.id, a.code order by sum(f.amount - f.paidAmount) desc")
+    List<DebtRow> debtByApartmentForPeriod(@Param("period") String period);
+
+    List<FeeAssessment> findByApartmentIdAndPeriodOrderByFeeTypeIdAsc(Long apartmentId, String period);
+
+    boolean existsByApartmentIdAndFeeTypeIdAndPeriod(Long apartmentId, Long feeTypeId, String period);
 }
