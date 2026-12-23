@@ -1,2 +1,9 @@
+target/
 .idea/
-README.md
+*.iml
+.vscode/
+local.properties
+uploads/
+*.log
+.DS_Store
+Thumbs.db

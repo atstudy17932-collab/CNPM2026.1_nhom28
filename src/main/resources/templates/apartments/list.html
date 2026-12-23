@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Căn hộ')}"></head>
+<body>
+<style>
+  .data-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .data-table th, .data-table td { word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+  .avatar-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; border: 1px solid #cbd5e1; display: block; }
+  .avatar-placeholder { width: 40px; height: 40px; border-radius: 8px; background: #dbeafe; color: #1d4ed8; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; border: 1px solid #bfdbfe; }
+  .pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; }
+  .pager a { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; text-decoration: none; }
+  .client-err { display: none; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; font-size: 13.5px; font-weight: 600; }
+</style>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+  <div class="card">
+    <h3>Danh sách căn hộ</h3>
+    <form method="get" th:action="@{/apartments}" class="row">
+      <label>Tìm theo số căn hộ hoặc chủ hộ<input name="q" th:value="${q}"></label><button>Tìm</button>
+      <a th:href="@{/apartments/export.csv(q=${q})}">Xuất CSV</a>
+      <a th:href="@{/apartments/export.xlsx(q=${q})}">Xuất Excel (.xlsx)</a>
+    </form>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:6%">Ảnh</th>
+          <th style="width:8%">Căn hộ</th>
+          <th style="width:6%">Tầng</th>
+          <th style="width:10%">Diện tích</th>
+          <th style="width:9%">Nhân khẩu</th>
+          <th style="width:20%">Chủ hộ</th>
+          <th style="width:13%">SĐT</th>
+          <th style="width:15%">CCCD</th>
+          <th style="width:13%">Lịch sử</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="r : ${rows}">
+          <td>
+            <img th:if="${r.avatarUrl != null}" th:src="@{${r.avatarUrl}}" alt="Ảnh căn hộ" class="avatar-thumb">
+            <div th:if="${r.avatarUrl == null}" class="avatar-placeholder" th:text="${r.code}"></div>
+          </td>
+          <td th:text="${r.code}"></td>
+          <td th:text="${r.floorNo}"></td>
+          <td th:text="${r.area} + ' m²'"></td>
+          <td th:text="${r.residentCount != null ? r.residentCount : 0}"></td>
+          <td th:text="${r.ownerName}"></td>
+          <td th:text="${r.phone}"></td>
+          <td th:text="${r.idNumber}"></td>
+          <td><a th:href="@{/apartments/{id}/owners(id=${r.id})}">Lịch sử chủ hộ</a></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="pager" th:if="${pager != null}">
+      <a th:if="${pager.hasPrev()}" th:href="@{/apartments(q=${q}, page=${pager.page - 1})}">← Trang trước</a>
+      <span>Trang <strong th:text="${pager.page}"></strong> / <strong th:text="${pager.totalPages}"></strong>
+        (Tổng <span th:text="${pager.totalItems}"></span> căn hộ – tối đa 10/trang)</span>
+      <a th:if="${pager.hasNext()}" th:href="@{/apartments(q=${q}, page=${pager.page + 1})}">Trang sau →</a>
+    </div>
+  </div>
+  <div class="card" sec:authorize="hasRole('CHAIR')">
+    <div id="aptClientErr" class="client-err"></div>
+    <h3>Thêm căn hộ</h3>
+    <form id="createAptForm" th:action="@{/apartments}" method="post" enctype="multipart/form-data" novalidate>
+      <div class="row">
+        <label>Số căn hộ<input name="code" maxlength="20" required></label>
+        <label>Tầng<input type="number" name="floorNo" min="0" max="100" required></label>
+        <label>Diện tích (m²)<input type="number" step="0.01" min="0.01" max="10000" name="area" required></label>
+        <label>Chủ hộ<input name="ownerName" maxlength="100" required></label>
+        <label>SĐT<input name="phone" maxlength="10" placeholder="10 số, bắt đầu bằng 0"></label>
+        <label>CCCD (12 số)<input name="idNumber" maxlength="12" placeholder="12 số (mã tỉnh 001-096)"></label>
+        <label>Ảnh đại diện<input type="file" name="avatar" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg,.avif"></label>
+        <button>Thêm căn hộ</button>
+      </div>
+    </form>
+    <h3>Đổi chủ hộ</h3>
+    <form id="changeOwnerForm" method="post" th:action="@{/apartments/0/owner}" novalidate>
+      <div class="row">
+        <label>Căn hộ<select name="apt"><option th:each="r : ${allApartments}" th:value="${r.id}" th:text="${r.code + ' – ' + r.ownerName}"></option></select></label>
+        <label>Chủ hộ mới<input name="ownerName" maxlength="100" required></label>
+        <label>SĐT<input name="phone" maxlength="10" placeholder="10 số, bắt đầu bằng 0"></label>
+        <label>CCCD (12 số)<input name="idNumber" maxlength="12" placeholder="12 số (mã tỉnh 001-096)"></label>
+        <button>Đổi chủ hộ</button>
+      </div>
+    </form>
+    <h3>Cập nhật ảnh đại diện căn hộ</h3>
+    <form id="aptAvatarForm" method="post" th:action="@{/apartments/0/avatar}" enctype="multipart/form-data" novalidate>
+      <div class="row">
+        <label>Căn hộ<select name="apt"><option th:each="r : ${allApartments}" th:value="${r.id}" th:text="${r.code + ' – ' + r.ownerName}"></option></select></label>
+        <label>Ảnh mới<input type="file" name="avatar" accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg,.avif" required></label>
+        <button>Cập nhật ảnh</button>
+      </div>
+    </form>
+  </div>
+  <p class="mu" sec:authorize="!hasRole('CHAIR')">Kế toán chỉ được xem hồ sơ căn hộ.</p>
+</main>
+<script>
+(function() {
+  const NAME_RE = /^[\p{L}\s]+$/u;
+  const CODE_RE = /^[A-Za-z0-9-]+$/;
+  const PHONE_RE = /^0\d{9}$/;
+  const CCCD_RE = /^\d{12}$/;
+  const IMG_EXTS = ['.jpg','.jpeg','.png','.gif','.webp','.bmp','.svg','.jfif','.avif'];
+  const errBox = document.getElementById('aptClientErr');
+
+  function showErr(msg, el) {
+    if (!errBox) return;
+    errBox.textContent = 'Thông tin không hợp lệ: ' + msg;
+    errBox.style.display = 'block';
+    errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el) el.focus();
+  }
+  function clearErr() { if (errBox) errBox.style.display = 'none'; }
+
+  function validateCccd(val) {
+    if (!val) return null;
+    if (!CCCD_RE.test(val)) return 'Số CCCD phải gồm đúng 12 chữ số và không chứa ký tự chữ/đặc biệt.';
+    const prov = parseInt(val.substring(0, 3), 10);
+    if (prov < 1 || prov > 96) return 'Số CCCD không đúng quy tắc (3 chữ số đầu mã tỉnh phải từ 001 đến 096).';
+    return null;
+  }
+
+  function validateFile(input, required) {
+    if (!input || !input.files || input.files.length === 0) {
+      return required ? 'Vui lòng chọn tệp ảnh đại diện.' : null;
+    }
+    const f = input.files[0];
+    if (f.size > 5 * 1024 * 1024) return 'Ảnh đại diện không được vượt quá 5MB.';
+    const lower = f.name.toLowerCase();
+    const okExt = IMG_EXTS.some(ext => lower.endsWith(ext));
+    if (!okExt || (f.type && !f.type.startsWith('image/'))) {
+      return 'Định dạng ảnh không hợp lệ (hỗ trợ JPG, PNG, GIF, WEBP, BMP, SVG, AVIF).';
+    }
+    return null;
+  }
+
+  const createForm = document.getElementById('createAptForm');
+  if (createForm) {
+    createForm.addEventListener('submit', function(e) {
+      clearErr();
+      const code = createForm.code.value.trim();
+      const floorNo = Number(createForm.floorNo.value);
+      const area = Number(createForm.area.value);
+      const owner = createForm.ownerName.value.trim();
+      const phone = createForm.phone.value.trim();
+      const idn = createForm.idNumber.value.trim();
+      if (!code || code.length > 20 || !CODE_RE.test(code)) {
+        e.preventDefault(); return showErr("Số căn hộ chỉ gồm chữ, số hoặc dấu '-' (tối đa 20 ký tự).", createForm.code);
+      }
+      if (createForm.floorNo.value === '' || isNaN(floorNo) || floorNo < 0 || floorNo > 100) {
+        e.preventDefault(); return showErr('Tầng phải nằm trong khoảng 0 đến 100.', createForm.floorNo);
+      }
+      if (createForm.area.value === '' || isNaN(area) || area <= 0 || area > 10000) {
+        e.preventDefault(); return showErr('Diện tích phải lớn hơn 0 và không vượt quá 10.000 m².', createForm.area);
+      }
+      if (!owner || owner.length > 100 || !NAME_RE.test(owner)) {
+        e.preventDefault(); return showErr('Tên chủ hộ không được chứa số/ký tự đặc biệt và tối đa 100 ký tự.', createForm.ownerName);
+      }
+      if (phone && !PHONE_RE.test(phone)) {
+        e.preventDefault(); return showErr('SĐT phải gồm đúng 10 chữ số và bắt đầu bằng số 0.', createForm.phone);
+      }
+      const cccdErr = validateCccd(idn);
+      if (cccdErr) { e.preventDefault(); return showErr(cccdErr, createForm.idNumber); }
+      const fErr = validateFile(createForm.avatar, false);
+      if (fErr) { e.preventDefault(); return showErr(fErr, createForm.avatar); }
+    });
+  }
+
+  const ownerForm = document.getElementById('changeOwnerForm');
+  if (ownerForm) {
+    ownerForm.addEventListener('submit', function(e) {
+      clearErr();
+      const owner = ownerForm.ownerName.value.trim();
+      const phone = ownerForm.phone.value.trim();
+      const idn = ownerForm.idNumber.value.trim();
+      if (!owner || owner.length > 100 || !NAME_RE.test(owner)) {
+        e.preventDefault(); return showErr('Tên chủ hộ mới không được chứa số/ký tự đặc biệt và tối đa 100 ký tự.', ownerForm.ownerName);
+      }
+      if (phone && !PHONE_RE.test(phone)) {
+        e.preventDefault(); return showErr('SĐT phải gồm đúng 10 chữ số và bắt đầu bằng số 0.', ownerForm.phone);
+      }
+      const cccdErr = validateCccd(idn);
+      if (cccdErr) { e.preventDefault(); return showErr(cccdErr, ownerForm.idNumber); }
+      ownerForm.action = ownerForm.action.replace(/\/\d+\/owner$/, '/' + ownerForm.apt.value + '/owner');
+    });
+  }
+
+  const avatarForm = document.getElementById('aptAvatarForm');
+  if (avatarForm) {
+    avatarForm.addEventListener('submit', function(e) {
+      clearErr();
+      const fErr = validateFile(avatarForm.avatar, true);
+      if (fErr) { e.preventDefault(); return showErr(fErr, avatarForm.avatar); }
+      avatarForm.action = avatarForm.action.replace(/\/\d+\/avatar$/, '/' + avatarForm.apt.value + '/avatar');
+    });
+  }
+})();
+</script>
+</body>
+</html>

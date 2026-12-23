@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Lịch sử cư trú')}"></head>
+<body>
+<style>
+  .data-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .data-table th, .data-table td { word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+  .pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 14px; }
+  .pager a { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; text-decoration: none; }
+</style>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div class="card">
+    <h3>Lịch sử cư trú – <span th:text="${resident.fullName}"></span>
+      <small th:if="${resident.residentCode != null}" style="font-family:monospace;color:#475569;" th:text="'[' + ${resident.residentCode} + ']'"></small>
+    </h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:20%">Trạng thái cư trú</th>
+          <th style="width:20%">Từ ngày</th>
+          <th style="width:20%">Đến ngày</th>
+          <th style="width:40%">Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="h : ${history}">
+          <td th:text="${h.status.label}"></td>
+          <td th:text="${h.fromDate}"></td>
+          <td th:text="${h.toDate != null ? h.toDate : 'đến nay'}"></td>
+          <td th:text="${h.note}"></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="pager" th:if="${pager != null}">
+      <a th:if="${pager.hasPrev()}" th:href="@{/residents/{id}/history(id=${resident.id}, page=${pager.page - 1})}">← Trang trước</a>
+      <span>Trang <strong th:text="${pager.page}"></strong> / <strong th:text="${pager.totalPages}"></strong>
+        (Tổng <span th:text="${pager.totalItems}"></span> bản ghi – tối đa 10/trang)</span>
+      <a th:if="${pager.hasNext()}" th:href="@{/residents/{id}/history(id=${resident.id}, page=${pager.page + 1})}">Trang sau →</a>
+    </div>
+    <p><a th:href="@{/residents}">← Quay lại</a></p>
+  </div>
+</main>
+</body>
+</html>

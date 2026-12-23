@@ -1,22 +1,22 @@
 # BlueMoon – Quản lý thu phí chung cư (v1.0)
 
 Ứng dụng web quản lý thu phí chung cư được xây dựng
-bằng **Java 27**, **Spring Boot 4.2.0**,
+bằng **Java 21 (LTS)**, **Spring Boot 4.2.0**,
 **Spring Data JPA**, **Spring Security**,
-**Thymeleaf** và **MySQL 8**.
+**Thymeleaf**, **Apache POI** và **MySQL 8**.
 
 
 ## Chức năng
 - Đăng nhập, đổi mật khẩu (BCrypt), khóa 15 phút sau 5 lần sai, 2 vai trò: Trưởng BQT và Kế toán BQT.
-- Căn hộ, chủ hộ (giữ lịch sử), nhân khẩu, tạm trú và tạm vắng.
+- Căn hộ, chủ hộ (giữ lịch sử), nhân khẩu, tạm trú và tạm vắng; đồng bộ 2 chiều chủ hộ ↔ nhân khẩu, ảnh đại diện, phân trang 10 bản ghi/trang, kiểm tra hợp lệ dữ liệu (CCCD, SĐT, họ tên) và xuất CSV / Excel (`.xlsx`).
 - Loại phí, đơn giá theo ngày hiệu lực, tính phí = diện tích × đơn giá (làm tròn 3 chữ số thập phân).
 - Thu phí: trừ nợ cũ nhất trước, mỗi kỳ và mỗi loại phí một phiếu thu, in biên lai (in lại có BẢN SAO), hủy phiếu có lý do.
-- Quỹ đóng góp tự nguyện, thống kê thu phí, công nợ, đóng góp; xuất CSV mở bằng Excel; nhật ký thao tác.
+- Quỹ đóng góp tự nguyện, thống kê thu phí, công nợ, đóng góp; xuất CSV / Excel (`.xlsx`); nhật ký thao tác.
 
 ## Cách chạy
 
 ### 1. Yêu cầu môi trường
-- JDK 27
+- JDK 21 (hoặc mới hơn, build target Java 21)
 - MySQL 8
 - IntelliJ IDEA
 - Maven (nếu chạy bằng Terminal)
@@ -52,10 +52,10 @@ Chạy lệnh:
 src/main/java/com/bluemoon/
   BlueMoonApplication
   config/      SecurityConfig                          (Người 1)
-  common/      BusinessException, GlobalExceptionHandler, Money, MoneyFormat, CsvWriter
+  common/      BusinessException, GlobalExceptionHandler, Money, MoneyFormat, CsvWriter, ExcelWriter
   audit/       AuditLog, AuditLogRepository, AuditService       (Người 1)
   account/     Account, Role, Repository, Service, Controller, dto, Seeder   (Người 1)
-  apartment/   Apartment, Resident..., Repository, Service, Controller, dto  (Người 2)
+  apartment/   Apartment, Resident, AvatarStorage, InputValidator, PageResult, Repository, Service, Controller, dto  (Người 2)
   fee/         FeeType, FeeRate, FeeAssessment, Repository, Service, Controller (Người 3)
   payment/     Payment, Allocation, Receipt, Allocator, Service, Controller   (Người 4)
   fund/        FundCampaign, Service, Controller                  (Người 5)
