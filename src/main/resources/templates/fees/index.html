@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Khoản thu & công nợ')}"></head>
+<body>
+<style>
+  .warn-box{background:#fff7e6;border:1px solid #f0b429;color:#7a4f01;padding:10px 12px;border-radius:8px;margin:10px 0}
+  .overdue-row{background:#fde8e6;color:#9b1c1c}
+  .overdue-row td{font-weight:600}
+  .inline-form{display:inline-flex;gap:6px;align-items:center;margin:0}
+  .btn-link{display:inline-block;padding:6px 10px;border-radius:6px;text-decoration:none;background:#14633a;color:#fff;font-size:14px}
+  .btn-link:hover{opacity:.92}
+  .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+  .summary-item{background:#f7f9fc;border:1px solid #d6deec;border-radius:8px;padding:10px}
+  .summary-item.total{background:#eef4ff;border-color:#1f4fd8}
+  .summary-item b{display:block;font-size:17px;margin-top:4px}
+  .sub-title{margin:12px 0 6px;font-size:13px;color:#5b6880;text-transform:uppercase;letter-spacing:.3px}
+</style>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+
+  <!-- 1. Tra cứu & tính phí theo số phòng (US-003, US-004 / FR-014, FR-015) -->
+  <div class="card">
+    <h3>Tra cứu &amp; tính phí theo số phòng</h3>
+    <form method="get" th:action="@{/fees}" class="row">
+      <label>Số phòng
+        <input name="lookupRoom" th:value="${lookupRoom}" placeholder="VD: 101" required>
+      </label>
+      <label>Kỳ thu (yyyy-MM)
+        <input name="lookupPeriod" th:value="${lookupPeriod}" pattern="\d{4}-\d{2}" required>
+      </label>
+      <button>Tra cứu</button>
+    </form>
+
+    <p class="err" th:if="${lookupError}" th:text="${lookupError}"></p>
+
+    <div th:if="${roomSummary != null}">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div>
+          <b>Phòng <span th:text="${roomSummary.apartment.code}"></span></b>
+          <span class="mu">
+            (Tầng <span th:text="${roomSummary.apartment.floorNo}"></span>,
+            diện tích <span th:text="${roomSummary.apartment.area}"></span> m²,
+            kỳ <span th:text="${roomSummary.period}"></span>)
+          </span>
+          <span class="warn" th:if="${roomSummary.overdue}"> — Có khoản nợ quá 3 tháng!</span>
+        </div>
+        <form th:action="@{/fees/lookup/generate}" method="post" class="inline-form">
+          <input type="hidden" name="lookupRoom" th:value="${roomSummary.apartment.code}">
+          <input type="hidden" name="lookupPeriod" th:value="${roomSummary.period}">
+          <button class="s">Tính phí kỳ này cho phòng</button>
+        </form>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span class="mu">Nợ cũ (trước kỳ <span th:text="${roomSummary.period}"></span>)</span>
+          <b th:text="${@fmt.money(roomSummary.previousDebt)}"></b>
+        </div>
+        <div class="summary-item">
+          <span class="mu">Phí kỳ này (<span th:text="${roomSummary.period}"></span>)</span>
+          <b th:text="${@fmt.money(roomSummary.currentPeriodFee)}"></b>
+        </div>
+        <div class="summary-item total">
+          <span class="mu">Tổng thanh toán (Nợ cũ + Phí kỳ này)</span>
+          <b th:text="${@fmt.money(roomSummary.totalDue)}"></b>
+        </div>
+      </div>
+
+      <div class="sub-title">Chi tiết nợ cũ</div>
+      <table>
+        <tr><th>Kỳ</th><th>Loại phí</th><th>Phải thu</th><th>Đã thu</th><th>Còn nợ</th></tr>
+        <tr th:each="f : ${roomSummary.previousDebts}">
+          <td th:text="${f.period}"></td>
+          <td th:text="${f.feeType.name}"></td>
+          <td th:text="${@fmt.money(f.amount)}"></td>
+          <td th:text="${@fmt.money(f.paidAmount)}"></td>
+          <td th:text="${@fmt.money(f.remaining)}"></td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(roomSummary.previousDebts)}">
+          <td colspan="5" class="mu">Không có nợ cũ.</td>
+        </tr>
+      </table>
+
+      <div class="sub-title">Chi tiết phí kỳ <span th:text="${roomSummary.period}"></span></div>
+      <table>
+        <tr><th>Loại phí</th><th>Phải thu</th><th>Đã thu</th><th>Còn nợ</th><th>Trạng thái</th></tr>
+        <tr th:each="f : ${roomSummary.currentItems}">
+          <td th:text="${f.feeType.name}"></td>
+          <td th:text="${@fmt.money(f.amount)}"></td>
+          <td th:text="${@fmt.money(f.paidAmount)}"></td>
+          <td th:text="${@fmt.money(f.remaining)}"></td>
+          <td th:text="${f.statusLabel}"></td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(roomSummary.currentItems)}">
+          <td colspan="5" class="mu">Chưa có khoản phải thu cho kỳ này. Bấm "Tính phí kỳ này cho phòng" để tạo.</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- 2. Danh mục loại phí (FR-011 / UC-07, chỉ CHAIR được thêm/sửa) -->
+  <div class="card">
+    <h3>Danh mục loại phí</h3>
+    <table>
+      <tr><th>Mã</th><th>Tên loại phí</th><th sec:authorize="hasRole('CHAIR')">Chỉnh sửa</th></tr>
+      <tr th:each="t : ${types}">
+        <td th:text="${t.code}"></td>
+        <td th:text="${t.name}"></td>
+        <td sec:authorize="hasRole('CHAIR')">
+          <form th:action="@{/fees/types/{id}(id=${t.id})}" method="post" class="inline-form">
+            <input name="code" th:value="${t.code}" maxlength="20" style="width:110px" required>
+            <input name="name" th:value="${t.name}" maxlength="100" style="width:200px" required>
+            <button class="s">Cập nhật</button>
+          </form>
+        </td>
+      </tr>
+    </table>
+    <form sec:authorize="hasRole('CHAIR')" th:action="@{/fees/types}" method="post" class="row">
+      <label>Mã loại phí mới
+        <input name="code" placeholder="VD: PARKING" maxlength="20" required>
+      </label>
+      <label>Tên loại phí
+        <input name="name" placeholder="VD: Phí gửi xe" maxlength="100" required>
+      </label>
+      <button>Thêm loại phí</button>
+    </form>
+  </div>
+
+  <!-- 3. Đơn giá đang áp dụng + Cảnh báo BR-04 + Format ngày dd/MM/yyyy (NFR-012) -->
+  <div class="card">
+    <h3>Đơn giá đang áp dụng</h3>
+    <p class="mu">Khoảng tham chiếu (BR-04): Phí dịch vụ (SERVICE): 2.500 – 16.500 đ/m²/tháng; Phí quản lý (MGMT): &ge; 7.000 đ/m²/tháng.</p>
+
+    <div class="warn-box" th:if="${rateWarning}">
+      <p style="margin:0 0 8px" th:text="${rateWarning}"></p>
+      <form sec:authorize="hasRole('CHAIR')" th:action="@{/fees/rates}" method="post" class="inline-form">
+        <input type="hidden" name="feeTypeId" th:value="${pendingFeeTypeId}">
+        <input type="hidden" name="price" th:value="${pendingPrice}">
+        <input type="hidden" name="from" th:value="${pendingFrom}">
+        <input type="hidden" name="confirmed" value="true">
+        <button class="d">Xác nhận vẫn lưu đơn giá này</button>
+        <a th:href="@{/fees}" class="mu" style="margin-left:8px">Hủy</a>
+      </form>
+    </div>
+
+    <table>
+      <tr><th>Loại phí</th><th>Đơn giá (đ/m²/tháng)</th><th>Hiệu lực từ</th></tr>
+      <tr th:each="r : ${rates}">
+        <td th:text="${r.feeType.name}"></td>
+        <td th:text="${@fmt.money(r.unitPrice)}"></td>
+        <td th:text="${#temporals.format(r.effectiveFrom, 'dd/MM/yyyy')}"></td>
+      </tr>
+    </table>
+    <form sec:authorize="hasRole('CHAIR')" th:action="@{/fees/rates}" method="post">
+      <div class="row">
+        <label>Loại phí
+          <select name="feeTypeId">
+            <option th:each="t : ${types}" th:value="${t.id}" th:text="${t.name}"></option>
+          </select>
+        </label>
+        <label>Đơn giá mới (đ/m²)
+          <input type="number" step="0.001" min="0.001" name="price" required>
+        </label>
+        <label>Hiệu lực từ
+          <input type="date" name="from" th:value="${firstDay}" required>
+        </label>
+        <button>Lưu đơn giá</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 4. Tính phí hàng loạt theo kỳ -->
+  <div class="card">
+    <h3>Tính phí hàng loạt theo kỳ</h3>
+    <p class="mu">Số tiền = diện tích × đơn giá hiệu lực của kỳ, làm tròn 3 chữ số thập phân (BR-06). Không tạo trùng khoản đã có.</p>
+    <form th:action="@{/fees/generate}" method="post">
+      <div class="row">
+        <label>Loại phí
+          <select name="feeTypeId">
+            <option th:each="t : ${types}" th:value="${t.id}" th:text="${t.name}"></option>
+          </select>
+        </label>
+        <label>Kỳ thu (yyyy-MM)
+          <input name="period" th:value="${thisMonth}" pattern="\d{4}-\d{2}" required>
+        </label>
+        <button>Tạo khoản phải thu</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 5. Căn hộ còn nợ: lọc + kỳ nợ cũ nhất + tô đỏ quá 3 tháng + xuất Excel .xlsx (US-007, FR-023, FR-026) -->
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h3 style="margin:0">Căn hộ còn nợ</h3>
+      <a class="btn-link" th:href="@{/fees/debts/export(debtFilter=${debtFilter},debtPeriod=${debtPeriod})}">
+        Xuất Excel (.xlsx)
+      </a>
+    </div>
+    <form method="get" th:action="@{/fees}" class="row">
+      <input type="hidden" name="period" th:value="${period}">
+      <label>Bộ lọc công nợ
+        <select name="debtFilter" onchange="this.form.submit()">
+          <option value="ALL" th:selected="${debtFilter == 'ALL'}">Tất cả căn hộ còn nợ</option>
+          <option value="UNPAID_THIS_MONTH" th:selected="${debtFilter == 'UNPAID_THIS_MONTH'}">Chưa nộp tháng hiện tại</option>
+          <option value="BY_PERIOD" th:selected="${debtFilter == 'BY_PERIOD'}">Còn nợ theo kỳ</option>
+          <option value="OVERDUE" th:selected="${debtFilter == 'OVERDUE'}">Chỉ nợ quá 3 tháng</option>
+        </select>
+      </label>
+      <label th:if="${debtFilter == 'BY_PERIOD'}">Kỳ lọc (yyyy-MM)
+        <input name="debtPeriod" th:value="${debtPeriod}" pattern="\d{4}-\d{2}" required>
+      </label>
+      <button class="s">Lọc công nợ</button>
+    </form>
+    <table>
+      <tr><th>Căn hộ</th><th>Số kỳ nợ</th><th>Kỳ nợ cũ nhất</th><th>Tổng nợ</th><th>Cảnh báo</th></tr>
+      <tr th:each="d : ${debts}" th:classappend="${d.overdue()} ? 'overdue-row'">
+        <td th:text="${d.code}"></td>
+        <td th:text="${d.periods}"></td>
+        <td th:text="${d.oldestPeriod}"></td>
+        <td th:text="${@fmt.money(d.total)}"></td>
+        <td>
+          <span class="warn" th:if="${d.overdue()}">Nợ quá 3 tháng</span>
+          <span class="mu" th:unless="${d.overdue()}">Còn nợ</span>
+        </td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(debts)}">
+        <td colspan="5" class="mu">Không có căn hộ nào còn nợ theo bộ lọc hiện tại.</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- 6. Khoản phải thu theo kỳ + Lọc theo phòng / loại phí / trạng thái (US-007) -->
+  <div class="card">
+    <h3>Khoản phải thu theo kỳ</h3>
+    <form method="get" th:action="@{/fees}" class="row">
+      <input type="hidden" name="debtFilter" th:value="${debtFilter}">
+      <input type="hidden" name="debtPeriod" th:value="${debtPeriod}">
+      <label>Kỳ
+        <select name="period">
+          <option th:each="p : ${periods}" th:value="${p}" th:text="${p}" th:selected="${p == period}"></option>
+        </select>
+      </label>
+      <label>Mã phòng
+        <input name="room" th:value="${room}" placeholder="VD: 101">
+      </label>
+      <label>Loại phí
+        <select name="feeTypeId">
+          <option value="">Tất cả loại phí</option>
+          <option th:each="t : ${types}" th:value="${t.id}" th:text="${t.name}" th:selected="${feeTypeId != null and feeTypeId == t.id}"></option>
+        </select>
+      </label>
+      <label>Trạng thái
+        <select name="status">
+          <option value="ALL" th:selected="${status == 'ALL'}">Tất cả</option>
+          <option value="UNPAID" th:selected="${status == 'UNPAID'}">Chưa nộp</option>
+          <option value="PARTIAL" th:selected="${status == 'PARTIAL'}">Nộp một phần</option>
+          <option value="PAID" th:selected="${status == 'PAID'}">Đã nộp</option>
+        </select>
+      </label>
+      <button class="s">Lọc</button>
+    </form>
+    <table>
+      <tr><th>Căn hộ</th><th>Loại phí</th><th>Kỳ</th><th>Phải thu</th><th>Đã thu</th><th>Còn nợ</th><th>Trạng thái</th></tr>
+      <tr th:each="a : ${assessments}">
+        <td th:text="${a.apartment.code}"></td>
+        <td th:text="${a.feeType.name}"></td>
+        <td th:text="${a.period}"></td>
+        <td th:text="${@fmt.money(a.amount)}"></td>
+        <td th:text="${@fmt.money(a.paidAmount)}"></td>
+        <td th:text="${@fmt.money(a.remaining)}"></td>
+        <td th:text="${a.statusLabel}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(assessments)}">
+        <td colspan="7" class="mu">Không có khoản phải thu nào khớp bộ lọc.</td>
+      </tr>
+    </table>
+  </div>
+</main>
+</body>
+</html>

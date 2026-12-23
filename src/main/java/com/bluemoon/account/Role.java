@@ -1,4 +1,4 @@
-package backend.account;
+package com.bluemoon.account;
 
 public enum Role {
     CHAIR("Trưởng BQT"), ACCOUNTANT("Kế toán BQT");

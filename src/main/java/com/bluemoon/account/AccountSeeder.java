@@ -1,4 +1,4 @@
-package backend.account;
+package com.bluemoon.account;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;

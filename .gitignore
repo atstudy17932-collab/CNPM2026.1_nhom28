@@ -1,2 +1,5 @@
 .idea/
 README.md
+/reference_project
+local.properties
+target/

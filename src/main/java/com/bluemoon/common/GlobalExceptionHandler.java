@@ -4,8 +4,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /** Biến mọi lỗi thành thông báo đỏ và quay lại trang trước đó. */
@@ -26,6 +28,11 @@ public class GlobalExceptionHandler {
     public String invalid(BindException e, HttpServletRequest req, RedirectAttributes ra) {
         var err = e.getBindingResult().getAllErrors().get(0);
         return back(err.getDefaultMessage(), req, ra);
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+    public String badParam(HttpServletRequest req, RedirectAttributes ra) {
+        return back("Dữ liệu nhập không hợp lệ hoặc còn thiếu.", req, ra);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

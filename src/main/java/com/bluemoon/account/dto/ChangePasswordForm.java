@@ -1,4 +1,4 @@
-package backend.account.dto;
+package com.bluemoon.account.dto;
 
 import lombok.Getter;
 import lombok.Setter;
