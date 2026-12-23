@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="vi">
+<head th:replace="~{fragments/layout :: head('Biên lai')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: nav}"></div>
+<main>
+  <div class="receipt">
+    <div th:if="${copy}" class="warn" style="text-align:center;letter-spacing:3px">*** BẢN SAO ***</div>
+    <div style="text-align:center"><b>BAN QUẢN TRỊ CHUNG CƯ BLUEMOON</b><br>PHIẾU THU</div>
+    <div>Số phiếu : <span th:text="${receipt.receiptNo}"></span></div>
+    <div>Ngày thu : <span th:text="${#temporals.format(receipt.issuedAt,'dd/MM/yyyy HH:mm')}"></span></div>
+    <div>Căn hộ   : <span th:text="${receipt.apartmentCode}"></span></div>
+    <div>Nội dung : <span th:text="${receipt.description}"></span></div>
+    <div>Số tiền  : <b th:text="${@fmt.money(receipt.amount)}"></b></div>
+    <div>Hình thức: <span th:text="${receipt.methodLabel}"></span></div>
+    <div>Người thu: <span th:text="${receipt.collector}"></span></div>
+  </div>
+  <p class="noprint" style="text-align:center">
+    <button onclick="window.print()">In ra giấy</button>
+    <a th:href="@{/payments}">← Quay lại</a>
+  </p>
+</main>
+</body>
+</html>

@@ -1,5 +1,9 @@
-.idea/
-README.md
-/reference_project
-local.properties
 target/
+.idea/
+*.iml
+.vscode/
+local.properties
+uploads/
+*.log
+.DS_Store
+Thumbs.db
